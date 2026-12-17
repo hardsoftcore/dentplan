@@ -182,10 +182,10 @@ function tFiles(p) {
   const files = p.files || [];
   queueMicrotask(() => loadUrls(p));
   const fileRow = f => `<div class="frow">
-<a class="thumb" ${urls[f.path] ? `href="${urls[f.path]}" target="_blank" rel="noopener"` : ''}>${isImg(f) && urls[f.path] ? `<img src="${urls[f.path]}" alt="">` : esc(f.name.split('.').pop().toUpperCase().slice(0, 4))}</a>
+<a class="thumb" ${isImg(f) ? `data-view="${esc(f.path)}" role="button" tabindex="0"` : urls[f.path] ? `href="${urls[f.path]}" target="_blank" rel="noopener"` : ''}>${isImg(f) && urls[f.path] ? `<img src="${urls[f.path]}" alt="">` : esc(f.name.split('.').pop().toUpperCase().slice(0, 4))}</a>
 <div class="fmain"><div class="fname">${esc(f.name)}</div><div class="small muted">${mb(f.size)} · ${fdate(f.at)}${f.by ? ' · ' + esc(f.by) : ''}</div>
 <input class="fnote" data-fnote="${esc(f.path)}" value="${esc(f.note || '')}" placeholder="Коментар"></div>
-<div class="factions">${f.cat === 'stl' && /\.stl$/i.test(f.name) ? `<button class="g" data-3d="${esc(f.path)}">3D</button>` : ''}${urls[f.path] ? `<a class="btn g" href="${urls[f.path]}" target="_blank" rel="noopener" download="${esc(f.name)}">Відкрити</a>` : ''}<button class="g d" data-fdel="${esc(f.path)}">Видалити</button></div></div>`;
+<div class="factions">${f.cat === 'stl' && /\.stl$/i.test(f.name) ? `<button class="g" data-3d="${esc(f.path)}">3D</button>` : ''}${isImg(f) ? `<button class="g" data-view="${esc(f.path)}">Відкрити</button>` : urls[f.path] ? `<a class="btn g" href="${urls[f.path]}" target="_blank" rel="noopener" download="${esc(f.name)}">Відкрити</a>` : ''}<button class="g d" data-fdel="${esc(f.path)}">Видалити</button></div></div>`;
   return `<div class="fhead"><p class="muted">Завантажуйте файли в потрібний розділ: натисніть кнопку або перетягніть файли на картку. Один файл до ${MAX_MB} МБ.</p>
 ${S.uploading ? `<div class="tag ok">Завантажується: ${esc(S.uploading)}…</div>` : ''}</div>
 <div class="fcats">${FCATS.map(c => { const list = files.filter(f => f.cat === c.k); return `<section class="fcat" data-drop="${c.k}">
@@ -196,11 +196,13 @@ ${list.length ? `<div class="flist">${list.map(fileRow).join('')}</div>` : ''}</
 <div class="note" style="margin-top:28px">Перегляд КТ і сканів у 3D, розбір записів руху щелепи будуть пізніше. Великі КТ (понад ${MAX_MB} МБ) теж пізніше: для них потрібне окреме сховище.</div>`;
 }
 
-// ---------- 3D-перегляд STL ----------
+// ---------- перегляд файлів (3D і зображення) ----------
 const V3COL = [0xa99be0, 0x6fc2b8, 0xe6a3a3, 0xeee6d3];
-const isBite = f => /bite|прикус/i.test(f.name + ' ' + (f.note || ''));
-const v3color = (f, i) => isBite(f) ? 0xf0a35e : /upper|верх|maxil/i.test(f.name + ' ' + (f.note || '')) ? 0xa99be0 : /lower|ниж|mandib/i.test(f.name + ' ' + (f.note || '')) ? 0x6fc2b8 : V3COL[i % V3COL.length];
-const v3on = (f, onlyPath) => onlyPath ? f.path === onlyPath : !isBite(f);
+const ftext = f => f.name + ' ' + (f.note || '');
+const isBite = f => /bite|прикус/i.test(ftext(f));
+const isStl = f => /\.stl$/i.test(f.name);
+const v3color = (f, i) => isBite(f) ? 0xf0a35e : /upper|верх|maxil/i.test(ftext(f)) ? 0xa99be0 : /lower|ниж|mandib/i.test(ftext(f)) ? 0x6fc2b8 : V3COL[i % V3COL.length];
+const hex = c => '#' + c.toString(16).padStart(6, '0');
 let T3 = null;
 async function three() {
   if (!T3) {
@@ -209,60 +211,108 @@ async function three() {
   }
   return T3;
 }
+async function ensureUrls(list) {
+  if (S.demo) return;
+  const need = list.filter(f => !urls[f.path]).map(f => f.path);
+  if (!need.length) return;
+  const { data } = await sb.storage.from(BUCKET).createSignedUrls(need, 3600);
+  for (const d of data || []) if (d.signedUrl) urls[d.path] = d.signedUrl;
+}
 
-async function open3D(onlyPath) {
-  const p = P(); const stls = (p.files || []).filter(f => f.cat === 'stl' && /\.stl$/i.test(f.name));
-  if (!stls.length) return toast('Немає STL-файлів');
-  const label = f => esc(f.note || f.name.replace(/\.stl$/i, ''));
-  const ov = document.createElement('div'); ov.className = 'v3';
-  ov.innerHTML = `<div class="v3-bar"><b>3D-перегляд</b><div class="v3-tg">${stls.map((f, i) => `<label class="chk"><input type="checkbox" data-v3="${i}" ${v3on(f, onlyPath) ? 'checked' : ''}><i style="background:#${v3color(f, i).toString(16).padStart(6, '0')}"></i>${label(f)}${isBite(f) ? ' <span class="muted">(прикус)</span>' : ''}</label>`).join('')}</div><span class="sp"></span><button data-v3reset>Скинути вигляд</button><button class="p" data-v3close>Закрити</button></div>
-<div class="v3c"><div class="v3msg">Завантаження моделей…</div></div><div class="v3hint">Обертати: ліва кнопка миші або один палець · Наблизити: коліщатко або два пальці · Зсунути: права кнопка</div>`;
+// start: шлях файлу або null (= 3D з усіма моделями)
+async function openViewer(start) {
+  const p = P(), files = p.files || [];
+  const stls = files.filter(f => f.cat === 'stl' && isStl(f));
+  const imgs = files.filter(isImg);
+  const other = files.filter(f => !isImg(f) && !(f.cat === 'stl' && isStl(f)));
+  await ensureUrls(files);
+  const startFile = files.find(f => f.path === start);
+  const V = { mode: startFile && isImg(startFile) ? 'img' : '3d', img: startFile && isImg(startFile) ? startFile : null, on: stls.map(f => start && isStl(startFile || {}) ? f.path === start : !isBite(f)) };
+  const catName = k => FCATS.find(c => c.k === k)?.n || '';
+  const label = f => esc(f.note || f.name.replace(/\.[^.]+$/, ''));
+
+  const ov = document.createElement('div'); ov.className = 'vw';
   document.body.append(ov); document.body.style.overflow = 'hidden';
-  const box = ov.querySelector('.v3c'), msg = ov.querySelector('.v3msg');
-  let alive = true, raf = 0, renderer = null, ro = null;
+  let alive = true, raf = 0, renderer = null, ro = null, meshes = null, fit = null, built = false;
+
+  const side = () => `
+${stls.length ? `<div class="vw-sec"><div class="vw-sh">3D-моделі <button class="g small" data-vw-reset ${V.mode !== '3d' ? 'hidden' : ''}>Скинути вигляд</button></div>
+${stls.map((f, i) => `<label class="vw-item ${V.mode === '3d' ? '' : 'dim'}"><input type="checkbox" data-vw-on="${i}" ${V.on[i] ? 'checked' : ''}><i class="sw" style="background:${hex(v3color(f, i))}"></i><span class="vw-n">${label(f)}${isBite(f) ? '<span class="small muted"> · прикус</span>' : ''}</span></label>`).join('')}
+${V.mode !== '3d' ? '<button class="vw-open" data-vw-3d>Показати 3D</button>' : ''}</div>` : ''}
+${imgs.length ? `<div class="vw-sec"><div class="vw-sh">Фото та знімки</div><div class="vw-thumbs">${imgs.map((f, i) => `<button class="vw-th ${V.mode === 'img' && V.img === f ? 'on' : ''}" data-vw-img="${i}" title="${esc(f.name)}">${urls[f.path] ? `<img src="${urls[f.path]}" alt="">` : ''}<span>${label(f)}</span></button>`).join('')}</div></div>` : ''}
+${other.length ? `<div class="vw-sec"><div class="vw-sh">Інші файли</div>${other.map(f => `<a class="vw-item" ${urls[f.path] ? `href="${urls[f.path]}" target="_blank" rel="noopener"` : ''}><span class="thumb sm">${esc(f.name.split('.').pop().toUpperCase().slice(0, 4))}</span><span class="vw-n">${label(f)}<span class="small muted"><br>${esc(catName(f.cat))}</span></span></a>`).join('')}</div>` : ''}`;
+
+  const title = () => V.mode === '3d' ? '3D-моделі' : label(V.img);
+  ov.innerHTML = `<header class="vw-top"><button class="g" data-vw-close>← До пацієнта</button><nav class="vw-crumbs small muted"><span>Пацієнти</span> / <span>${esc(p.name)}</span> / <span>Файли</span> / <b class="vw-title"></b></nav><span class="sp"></span><button class="g vw-tgl" data-vw-panel>Файли</button></header>
+<div class="vw-body"><aside class="vw-side"></aside><main class="vw-main"><div class="vw-stage"><div class="vw-msg"></div></div><div class="vw-hint small muted"></div></main></div>`;
+  const $o = s => ov.querySelector(s), stage = $o('.vw-stage'), msg = $o('.vw-msg');
+
+  const paint = () => {
+    $o('.vw-side').innerHTML = side();
+    $o('.vw-title').textContent = V.mode === '3d' ? '3D-моделі' : (V.img.note || V.img.name);
+    $o('.vw-hint').textContent = V.mode === '3d' ? 'Обертати: ліва кнопка миші або палець · Наблизити: коліщатко або два пальці · Зсунути: права кнопка' : `${V.img.name} · ${mb(V.img.size)} · ${fdate(V.img.at)}`;
+    stage.querySelector('.vw-img')?.remove();
+    if (renderer) renderer.domElement.style.display = V.mode === '3d' ? 'block' : 'none';
+    if (V.mode === 'img') { msg.textContent = ''; stage.insertAdjacentHTML('beforeend', `<img class="vw-img" src="${urls[V.img.path] || ''}" alt="">`); }
+    else if (!built) build();
+  };
+
   const close = () => { alive = false; cancelAnimationFrame(raf); ro?.disconnect(); renderer?.dispose(); ov.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', onKey); };
   const onKey = e => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey);
-  ov.querySelector('[data-v3close]').onclick = close;
-  try {
-    const { THREE, STLLoader, OrbitControls } = await three();
-    if (!S.demo) {
-      const need = stls.filter(f => !urls[f.path]).map(f => f.path);
-      if (need.length) { const { data } = await sb.storage.from(BUCKET).createSignedUrls(need, 3600); for (const d of data || []) if (d.signedUrl) urls[d.path] = d.signedUrl; }
-    }
-    const loader = new STLLoader();
-    const geos = await Promise.all(stls.map(async (f, i) => {
-      if (!urls[f.path]) throw new Error('немає доступу до ' + f.name);
-      msg.textContent = `Завантаження ${i + 1} з ${stls.length}…`;
-      const buf = await (await fetch(urls[f.path])).arrayBuffer();
-      const g = loader.parse(buf); g.computeVertexNormals(); return g;
-    }));
-    if (!alive) return;
-    msg.remove();
-    const scene = new THREE.Scene(); scene.background = new THREE.Color(0xf3f5f5);
-    const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 5000);
-    renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); box.append(renderer.domElement);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a8a, 1.6));
-    const key = new THREE.DirectionalLight(0xffffff, 1.6); camera.add(key); key.position.set(1, 1, 2); scene.add(camera);
-    const meshes = geos.map((g, i) => { const bite = isBite(stls[i]); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: v3color(stls[i], i), roughness: 0.55, metalness: 0, side: THREE.DoubleSide, transparent: bite, opacity: bite ? 0.45 : 1, depthWrite: !bite, polygonOffset: bite, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.renderOrder = bite ? 1 : 0; m.visible = v3on(stls[i], onlyPath); scene.add(m); return m; });
-    const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
-    const fit = () => {
-      const b = new THREE.Box3(); meshes.filter(m => m.visible).forEach(m => b.expandByObject(m)); if (b.isEmpty()) meshes.forEach(m => b.expandByObject(m));
-      const c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2 || 10;
-      const d = r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.05;
-      camera.near = d / 100; camera.far = d * 10; camera.updateProjectionMatrix();
-      camera.position.set(c.x, c.y - d * 0.35, c.z + d * 0.94); camera.up.set(0, 1, 0); controls.target.copy(c); controls.update();
-    };
-    const size = () => { const w = box.clientWidth, h = box.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
-    ro = new ResizeObserver(size); ro.observe(box); size(); fit();
-    ov.querySelector('[data-v3reset]').onclick = fit;
-    ov.querySelectorAll('[data-v3]').forEach(cb => cb.onchange = () => { meshes[+cb.dataset.v3].visible = cb.checked; });
-    const loop = () => { if (!alive) return; controls.update(); renderer.render(scene, camera); raf = requestAnimationFrame(loop); };
-    loop();
-  } catch (err) {
-    console.error(err);
-    if (alive) msg.textContent = 'Не вдалося відкрити 3D: ' + (err.message || err);
+
+  async function build() {
+    built = true;
+    if (!stls.length) { msg.textContent = 'Немає 3D-моделей. Завантажте STL у розділ «Скани зубів».'; return; }
+    try {
+      msg.textContent = 'Завантаження моделей…';
+      const { THREE, STLLoader, OrbitControls } = await three();
+      const loader = new STLLoader();
+      let done = 0;
+      const geos = await Promise.all(stls.map(async f => {
+        if (!urls[f.path]) throw new Error('немає доступу до ' + f.name);
+        const buf = await (await fetch(urls[f.path])).arrayBuffer();
+        const g = loader.parse(buf); g.computeVertexNormals();
+        msg.textContent = `Завантаження моделей… ${++done} з ${stls.length}`; return g;
+      }));
+      if (!alive) return;
+      msg.textContent = '';
+      const scene = new THREE.Scene(); scene.background = new THREE.Color(0xf3f5f5);
+      const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 5000);
+      renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); stage.append(renderer.domElement);
+      renderer.domElement.style.display = V.mode === '3d' ? 'block' : 'none';
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a8a, 1.6));
+      const key = new THREE.DirectionalLight(0xffffff, 1.6); camera.add(key); key.position.set(1, 1, 2); scene.add(camera);
+      meshes = geos.map((g, i) => { const bite = isBite(stls[i]); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: v3color(stls[i], i), roughness: 0.55, metalness: 0, side: THREE.DoubleSide, transparent: bite, opacity: bite ? 0.45 : 1, depthWrite: !bite, polygonOffset: bite, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.renderOrder = bite ? 1 : 0; m.visible = V.on[i]; scene.add(m); return m; });
+      const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
+      fit = () => {
+        const b = new THREE.Box3(); meshes.filter(m => m.visible).forEach(m => b.expandByObject(m)); if (b.isEmpty()) meshes.forEach(m => b.expandByObject(m));
+        const c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2 || 10;
+        const d = r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.05;
+        camera.near = d / 100; camera.far = d * 10; camera.updateProjectionMatrix();
+        camera.position.set(c.x, c.y - d * 0.35, c.z + d * 0.94); camera.up.set(0, 1, 0); controls.target.copy(c); controls.update();
+      };
+      const size = () => { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+      ro = new ResizeObserver(size); ro.observe(stage); size(); fit();
+      const loop = () => { if (!alive) return; controls.update(); renderer.render(scene, camera); raf = requestAnimationFrame(loop); };
+      loop();
+    } catch (err) { console.error(err); if (alive) msg.textContent = 'Не вдалося відкрити 3D: ' + (err.message || err); }
   }
+
+  ov.addEventListener('click', e => {
+    const b = e.target.closest('[data-vw-close],[data-vw-img],[data-vw-3d],[data-vw-reset],[data-vw-panel]'); if (!b) return;
+    if (b.dataset.vwClose !== undefined) return close();
+    if (b.dataset.vwPanel !== undefined) return ov.classList.toggle('side-open');
+    if (b.dataset.vwReset !== undefined) return fit?.();
+    if (b.dataset.vwImg !== undefined) { V.mode = 'img'; V.img = imgs[+b.dataset.vwImg]; ov.classList.remove('side-open'); return paint(); }
+    if (b.dataset.vw3d !== undefined) { V.mode = '3d'; ov.classList.remove('side-open'); return paint(); }
+  });
+  ov.addEventListener('change', e => {
+    const i = e.target.dataset.vwOn; if (i === undefined) return;
+    V.on[+i] = e.target.checked; if (meshes) meshes[+i].visible = e.target.checked;
+    if (V.mode !== '3d') { V.mode = '3d'; paint(); }
+  });
+  paint();
 }
 
 async function loadUrls(p) {
@@ -306,20 +356,28 @@ async function deleteFile(path) {
 
 function tChart(p) {
   const s = S.sel, t = s && p.teeth[s];
-  const tooth = n => { const x = p.teeth[n]; return `<button class="tooth ${S.sel == n ? 'sel' : ''} ${n === 11 || n === 41 ? 'ml' : ''}" data-tooth="${n}" title="${n}: ${STAT[x.s][0]}"><b>${n}</b><span class="dot" style="background:${STAT[x.s][1]}"></span></button>`; };
+  const tooth = n => { const x = p.teeth[n]; return `<button class="tooth ${S.sel == n ? 'sel' : ''} ${x.s !== 'ok' ? 'has' : ''}" data-tooth="${n}" title="${n}: ${STAT[x.s][0]}"><b>${n}</b><span class="dot" style="${x.s !== 'ok' ? `background:${STAT[x.s][1]}` : ''}"></span></button>`; };
   const w8 = n => !!(p.wisdom === true || (p.w8 || {})[n]);
   const any8 = [18, 28, 38, 48].some(w8);
-  const row = list => list.map(n => n % 10 !== 8 ? tooth(n) : w8(n) ? tooth(n) : any8 ? '<div></div>' : '').join('');
+  const half = list => list.map(n => n % 10 !== 8 ? tooth(n) : w8(n) ? tooth(n) : any8 ? '<div></div>' : '').join('');
+  const row = list => `<div class="jaw-half">${half(list.slice(0, 8))}</div><div class="jaw-mid"></div><div class="jaw-half">${half(list.slice(8))}</div>`;
   const cnt = list => list.filter(n => n % 10 !== 8 || w8(n)).length;
-  const cols = `style="grid-template-columns:repeat(${any8 ? 16 : 14},minmax(0,1fr))"`;
-  return `<div class="split" style="margin-top:16px"><div class="sec" style="margin:0"><div class="row" style="justify-content:space-between"><h3>Зубна формула: ${cnt(UPPER) + cnt(LOWER)} зубів</h3></div>
-<div class="small muted" style="margin:6px 0">Верхня щелепа, ${cnt(UPPER)} зубів</div><div class="jaw" ${cols}>${row(UPPER)}</div>
-<div style="height:10px"></div><div class="jaw lo" ${cols}>${row(LOWER)}</div><div class="small muted" style="margin-top:6px">Нижня щелепа, ${cnt(LOWER)} зубів</div>
-<div class="row small" style="margin-top:12px;gap:12px"><span class="small muted">Зуби мудрості:</span>${[18, 28, 38, 48].map(n => `<label class="chk" style="font-size:13px"><input type="checkbox" data-w8="${n}" ${w8(n) ? 'checked' : ''}>${n}</label>`).join('')}</div>
-<div class="legend">${Object.values(STAT).map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('')}</div></div>
-<div class="sec" style="margin:0">${t ? `<h3>Зуб ${s}</h3><label style="margin-top:10px" for="ts">Стан</label><select id="ts">${Object.entries(STAT).map(([k, [n]]) => `<option value="${k}" ${t.s === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
-<label for="tn" style="margin-top:10px">Нотатка лікаря</label><textarea id="tn">${esc(t.n)}</textarea>
-<label style="margin-top:10px">Додати в план</label><div style="display:grid;gap:6px">${VN.map((v, i) => `<button data-addt="${i}">+ в «${v}»</button>`).join('')}</div>` : '<h3>Оберіть зуб</h3><p class="muted">Натисніть на зуб, щоб вказати стан і додати лікування в план.</p>'}</div></div>`;
+  const n8 = any8 ? 8 : 7;
+  const used = Object.keys(STAT).filter(k => k !== 'ok');
+  return `<div class="chart-wrap"><div class="chart">
+<div class="chart-h"><h3>Зубна формула</h3><span class="muted small">${cnt(UPPER) + cnt(LOWER)} зубів</span></div>
+<div class="jaw-lbl">Верхня щелепа</div>
+<div class="jaw" style="--n:${n8}">${row(UPPER)}</div>
+<div class="jaw lo" style="--n:${n8}">${row(LOWER)}</div>
+<div class="jaw-lbl">Нижня щелепа</div>
+<div class="chart-foot">
+<div class="legend">${used.map(k => `<span><i style="background:${STAT[k][1]}"></i>${STAT[k][0]}</span>`).join('')}</div>
+<div class="w8"><span class="muted">Зуби мудрості</span>${[18, 28, 38, 48].map(n => `<label class="pill ${w8(n) ? 'on' : ''}"><input type="checkbox" data-w8="${n}" ${w8(n) ? 'checked' : ''} hidden>${n}</label>`).join('')}</div>
+</div></div>
+<aside class="tpanel">${t ? `<h3>Зуб ${s}</h3>
+<div><label for="ts">Стан</label><select id="ts">${Object.entries(STAT).map(([k, [n]]) => `<option value="${k}" ${t.s === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+<div><label for="tn">Нотатка лікаря</label><textarea id="tn">${esc(t.n)}</textarea></div>
+<div><label>Додати в план</label><div style="display:grid;gap:8px">${VN.map((v, i) => `<button data-addt="${i}">+ в «${v}»</button>`).join('')}</div></div>` : '<h3>Оберіть зуб</h3><p class="muted" style="margin:0">Натисніть на зуб, щоб вказати стан і додати лікування в план.</p>'}</aside></div>`;
 }
 
 function tPlans(p) {
@@ -399,7 +457,7 @@ app.addEventListener('submit', async e => {
 });
 
 app.addEventListener('click', async e => {
-  const b = e.target.closest('[data-a],[data-tab],[data-open],[data-tooth],[data-addt],[data-rec],[data-rm],[data-addp],[data-pv],[data-fdel],[data-3d],#mb'); if (!b) return;
+  const b = e.target.closest('[data-a],[data-tab],[data-open],[data-tooth],[data-addt],[data-rec],[data-rm],[data-addp],[data-pv],[data-fdel],[data-3d],[data-view],#mb'); if (!b) return;
   const d = b.dataset, p = P();
   if (b.id === 'mb' && e.target === b) return go({ modal: null });
   if (d.open) return go({ pid: +d.open, view: 'pt', tab: 'card', sel: null });
@@ -410,7 +468,8 @@ app.addEventListener('click', async e => {
   if (d.rm) { const [v, i] = d.rm.split(':'); p.plans[v].splice(i, 1); persist(p); return go({}); }
   if (d.addp) { const x = PRICE[$('#ps').value]; p.plans[+d.addp].push([S.sel || 0, x[0], x[1]]); persist(p); return go({}); }
   if (d.pv) return go({ pvar: +d.pv });
-  if (d['3d'] !== undefined) return open3D(d['3d'] || null);
+  if (d['3d'] !== undefined) return openViewer(d['3d'] || null);
+  if (d.view !== undefined) return openViewer(d.view);
   if (d.fdel) { const f = p.files.find(x => x.path === d.fdel); return go({ modal: `<h3>Видалити файл?</h3><p>${esc(f.name)}</p><p class="small muted">Файл буде видалено без можливості відновлення.</p><div class="row"><button class="p" style="background:var(--warn);border-color:var(--warn)" data-a="fdelok" data-path="${esc(f.path)}">Видалити</button><button data-a="close">Скасувати</button></div>` }); }
   switch (d.a) {
     case 'google': {
