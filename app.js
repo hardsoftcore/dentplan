@@ -674,7 +674,7 @@ const ART_X = (() => { const up = { 18: 65, 17: 165, 16: 280, 15: 380, 14: 452, 
   for (const m of [up, lo]) { const ks = Object.keys(m).map(Number).sort((a, b) => m[a] - m[b]); ks.forEach((k, i) => { const l = i ? (m[ks[i - 1]] + m[k]) / 2 : 8, r = i < ks.length - 1 ? (m[k] + m[ks[i + 1]]) / 2 : 1424; out[k] = [l, r - l]; }); }
   out[11][1] = 716 - out[11][0]; out[21][1] = out[21][0] + out[21][1] - 716; out[21][0] = 716; out[41][1] = 716 - out[41][0]; out[31][1] = out[31][0] + out[31][1] - 716; out[31][0] = 716;
   return out; })();
-const ART_Y = { up: { side: [28, 268], occ: [302, 108] }, lo: { occ: [584, 140], side: [708, 330] } };
+const ART_Y = { up: { side: [28, 268], occ: [302, 108] }, lo: { occ: [584, 122], side: [708, 330] } };
 const artBox = (n, part) => { const [x, w] = ART_X[n], [y, h] = ART_Y[isUpper(n) ? 'up' : 'lo'][part]; return { x, y, w, h }; };
 const artBg = b => `background-image:url(teeth.svg);background-size:${(ART.W / b.w * 100).toFixed(3)}% auto;background-position:${(b.x / (ART.W - b.w) * 100).toFixed(3)}% ${(b.y / (ART.H - b.h) * 100).toFixed(3)}%;aspect-ratio:${b.w}/${b.h}`;
 function artSide(n, f = []) {
