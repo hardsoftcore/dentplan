@@ -291,3 +291,18 @@ button.ft-prev:not(:disabled):hover .ft-ext{color:var(--acc)}
 .vw-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:46px;height:46px;min-height:0;padding:0;border-radius:50%;background:var(--bg);border:1px solid var(--line);font-size:28px;line-height:1;color:var(--ink);box-shadow:0 2px 10px #0002;display:grid;place-items:center}
 .vw-nav:hover{border-color:var(--acc);color:var(--acc)}.vw-nav.prev{left:16px}.vw-nav.next{right:16px}
 .vw-cnt{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:#000a;color:#fff;padding:3px 10px;border-radius:99px;z-index:2}
+
+/* CT */
+.ct-local{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;align-items:center}.ct-local .muted{width:100%}
+.lnk{display:inline;color:var(--acc);cursor:pointer;font-size:13px;margin:0;font-weight:600}.lnk:hover{text-decoration:underline}
+.ct-load{position:fixed;inset:0;z-index:40;background:#0006;display:grid;place-items:center}.ct-load>div{background:var(--bg);padding:22px 28px;border-radius:14px;min-width:240px}.ct-load p{margin:6px 0 0}
+.ct{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column}
+.ct .vw-top{flex-wrap:wrap;gap:10px 16px}.ct-title{font-size:15px}
+.ct-w{display:flex;align-items:center;gap:8px;margin:0}.ct-w input{width:130px;accent-color:var(--acc)}
+.ct-grid{flex:1;min-height:0;display:grid;grid-template-columns:3fr 2fr;grid-template-rows:1fr 1fr;gap:10px;padding:10px 14px;background:light-dark(#f3f5f5,#101614)}
+.ct-p{display:flex;flex-direction:column;min-height:0;gap:6px}.ct-ax{grid-row:span 2}
+.ct-h{display:flex;justify-content:space-between;gap:8px}
+.ct-c{flex:1;min-height:0;background:#000;border-radius:10px;overflow:hidden}
+.ct-c canvas{width:100%;height:100%;object-fit:contain;display:block;cursor:crosshair}
+.ct-p input[type=range]{width:100%;accent-color:var(--acc)}
+@media(max-width:800px){.ct-grid{grid-template-columns:1fr;grid-template-rows:2fr 1fr 1fr;overflow:auto}.ct-ax{grid-row:auto}.ct-w input{width:90px}}

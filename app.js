@@ -244,7 +244,7 @@ const FCATS = [
   { k: 'face', n: 'Фото обличчя та посмішки', h: 'Анфас, профіль, посмішка, 3/4', fmt: 'JPG, PNG, HEIC', acc: 'image/*,.heic' },
   { k: 'intra', n: 'Внутрішньоротові фото', h: 'Фронтально, бокові, оклюзійні верх і низ', fmt: 'JPG, PNG, HEIC', acc: 'image/*,.heic' },
   { k: 'xray', n: 'Рентген, ОПТГ', h: 'Панорамний знімок, прицільні, ТРГ', fmt: 'JPG, PNG, DICOM (.dcm)', acc: 'image/*,.dcm,application/dicom' },
-  { k: 'ct', n: 'КТ (КЛКТ)', h: 'Серія DICOM, запакована в ZIP', fmt: 'ZIP, DICOM (.dcm)', acc: '.zip,.dcm,application/zip' },
+  { k: 'ct', n: 'КТ (КЛКТ)', h: 'Серія DICOM, запакована в ZIP', fmt: 'ZIP, папка або файли DICOM', acc: '' },
   { k: 'stl', n: 'Скани зубів', h: 'Верхня щелепа, нижня щелепа, прикус', fmt: 'STL, PLY, OBJ', acc: '.stl,.ply,.obj' },
   { k: 'jaw', n: 'Рух щелепи', h: 'Записи датчика руху', fmt: 'формат уточнюється', acc: '' },
   { k: 'docs', n: 'Документи', h: 'Згоди, аналізи, висновки інших лікарів', fmt: 'PDF, JPG', acc: '.pdf,image/*' },
@@ -261,7 +261,7 @@ function tFiles(p) {
   queueMicrotask(() => loadUrls(p));
   const tile = f => { const stl = f.cat === 'stl' && isStl(f); const ext = esc(f.name.split('.').pop().toUpperCase().slice(0, 4));
     return `<div class="ftile">
-<button class="ft-prev" ${isImg(f) ? `data-view="${esc(f.path)}"` : stl ? `data-3d="${esc(f.path)}"` : ''} ${!isImg(f) && !stl ? 'disabled' : ''} title="${esc(f.name)}">${isImg(f) && urls[f.path] ? `<img src="${urls[f.path]}" alt="">` : `<span class="ft-ext">${stl ? '3D' : ext}</span>`}</button>
+<button class="ft-prev" ${isImg(f) ? `data-view="${esc(f.path)}"` : stl ? `data-3d="${esc(f.path)}"` : f.cat === 'ct' ? `data-ct="${esc(f.path)}"` : ''} ${!isImg(f) && !stl && f.cat !== 'ct' ? 'disabled' : ''} title="${esc(f.name)}">${isImg(f) && urls[f.path] ? `<img src="${urls[f.path]}" alt="">` : `<span class="ft-ext">${stl ? '3D' : f.cat === 'ct' ? 'КТ' : ext}</span>`}</button>
 <div class="ft-body"><div class="ft-name" title="${esc(f.name)}">${esc(f.name)}</div><div class="small muted">${mb(f.size)} · ${fdate(f.at).split(',')[0]}</div>
 <input class="fnote" data-fnote="${esc(f.path)}" value="${esc(f.note || '')}" placeholder="Коментар">
 <div class="ft-act">${!isImg(f) && !stl && urls[f.path] ? `<a class="btn g ico" href="${urls[f.path]}" target="_blank" rel="noopener" download="${esc(f.name)}" title="Завантажити" aria-label="Завантажити ${esc(f.name)}">${ICO_DL}</a>` : ''}<button class="g ico del" data-fdel="${esc(f.path)}" title="Видалити" aria-label="Видалити ${esc(f.name)}">${ICO_TRASH}</button></div></div></div>`; };
@@ -270,10 +270,10 @@ ${S.uploading ? `<div class="tag ok">Завантажується: ${esc(S.uploa
 <div class="frows">${FCATS.map(c => { const list = files.filter(f => f.cat === c.k); return `<section class="frow2" data-drop="${c.k}">
 <div class="fr-info"><div class="fcat-h"><h3>${c.n}</h3>${list.length ? `<span class="tag ok">${list.length}</span>` : ''}</div>
 <p class="small muted" style="margin:4px 0 0">${c.h}</p><p class="small muted" style="margin:2px 0 12px">${c.fmt}</p>
-<label class="fdrop"><input type="file" multiple ${c.acc ? `accept="${c.acc}"` : ''} data-up="${c.k}" hidden><span>+ Завантажити</span><span class="small muted">або перетягніть сюди</span></label>
+<label class="fdrop"><input type="file" multiple ${c.acc ? `accept="${c.acc}"` : ''} data-up="${c.k}" hidden><span>+ Завантажити</span><span class="small muted">або перетягніть сюди</span></label>${c.k === 'ct' ? `<div class="ct-local small"><span class="muted">Переглянути з комп'ютера, без збереження:</span><label class="lnk"><input type="file" multiple data-ctlocal hidden>архів або файли</label><label class="lnk"><input type="file" webkitdirectory multiple data-ctlocal hidden>папку</label></div>` : ''}
 ${c.k === 'stl' && list.some(isStl) ? '<button class="p" style="margin-top:10px;width:100%" data-3d="">Відкрити в 3D</button>' : ''}</div>
 <div class="fr-files">${list.length ? list.map(tile).join('') : '<div class="fr-empty small muted">Файлів ще немає</div>'}</div></section>`; }).join('')}</div>
-<div class="note" style="margin-top:28px">Перегляд КТ і розбір записів руху щелепи будуть пізніше. Великі КТ (понад ${MAX_MB} МБ) теж пізніше: для них потрібне окреме сховище.</div>`;
+<div class="note" style="margin-top:28px">КТ відкривається в браузері: натисніть на файл КТ. Великі КТ (понад ${MAX_MB} МБ) поки можна лише переглянути з комп'ютера, без збереження. Розбір записів руху щелепи буде пізніше.</div>`;
 }
 
 // ---------- карта контактів (підказка) ----------
@@ -484,12 +484,32 @@ async function loadUrls(p) {
   if (got && S.tab === 'files' && P() === p) render();
 }
 
+// ---------- КТ ----------
+let ctMod;
+async function openCTFiles(list, title) {
+  if (!list?.length) return;
+  if (!('DecompressionStream' in window)) return toast('Оновіть браузер, щоб відкривати КТ');
+  ctMod = ctMod || await import('./ct.js');
+  const m = document.createElement('div'); m.className = 'ct-load'; m.innerHTML = '<div><b>Відкриваю КТ…</b><p class="small muted" id="ctp">Читаю архів</p></div>'; document.body.append(m);
+  try {
+    const V = await ctMod.loadVolume(list, (i, n) => { const el = document.getElementById('ctp'); if (el) el.textContent = `Зріз ${i} з ${n}`; });
+    m.remove(); ctMod.openCT(V, title);
+  } catch (e) { m.remove(); toast('Не вдалося відкрити КТ: ' + (e.message || e)); console.error(e); }
+}
+async function openCTStored(path) {
+  const p = P(), f = (p.files || []).find(x => x.path === path); if (!f) return;
+  if (!urls[path]) await loadUrls(p);
+  if (!urls[path]) return toast('Немає доступу до файлу');
+  toast('Завантажую КТ…');
+  try { const blob = await (await fetch(urls[path])).blob(); openCTFiles([new File([blob], f.name)], f.note || f.name); } catch (e) { toast('Не вдалося завантажити КТ'); }
+}
+
 async function uploadFiles(cat, list) {
   const p = P(); if (!p || !list?.length) return;
   p.files = p.files || [];
   let ok = 0;
   for (const file of list) {
-    if (file.size > MAX_MB * 1048576) { toast(`«${file.name}» більше ${MAX_MB} МБ, поки що не завантажується`); continue; }
+    if (file.size > MAX_MB * 1048576) { if (cat === 'ct') { toast(`«${file.name}» більше ${MAX_MB} МБ: зберегти поки не можна, відкриваю для перегляду`); openCTFiles([file], file.name); } else toast(`«${file.name}» більше ${MAX_MB} МБ, поки що не завантажується`); continue; }
     const safe = file.name.replace(/[^\w.\-]+/g, '_');
     const path = `${p.id}/${cat}/${Date.now()}-${safe}`;
     go({ uploading: file.name });
@@ -703,7 +723,7 @@ app.addEventListener('submit', async e => {
 });
 
 app.addEventListener('click', async e => {
-  const b = e.target.closest('[data-a],[data-tab],[data-open],[data-tooth],[data-addt],[data-rec],[data-rm],[data-addp],[data-pv],[data-fdel],[data-3d],[data-view],[data-surf],[data-grp],[data-dchip],#mb'); if (!b) return;
+  const b = e.target.closest('[data-a],[data-tab],[data-open],[data-tooth],[data-addt],[data-rec],[data-rm],[data-addp],[data-pv],[data-fdel],[data-ct],[data-3d],[data-view],[data-surf],[data-grp],[data-dchip],#mb'); if (!b) return;
   const d = b.dataset, p = P();
   if (d.a === 'theme') { localStorage.setItem('theme', themeNow() === 'dark' ? 'light' : 'dark'); applyTheme(); return go({}); }
   if (b.id === 'mb' && e.target === b) return go({ modal: null });
@@ -718,6 +738,7 @@ app.addEventListener('click', async e => {
   if (d.rm) { const [v, i] = d.rm.split(':'); p.plans[v].splice(i, 1); persist(p); return go({}); }
   if (d.addp) { const x = PRICE[$('#ps').value]; p.plans[+d.addp].push([S.sel || 0, x[0], x[1]]); persist(p); return go({}); }
   if (d.pv) return go({ pvar: +d.pv });
+  if (d.ct) return openCTStored(d.ct);
   if (d['3d'] !== undefined) return openViewer(d['3d'] || null);
   if (d.view !== undefined) return openViewer(d.view);
   if (d.fdel) { const f = p.files.find(x => x.path === d.fdel); return go({ modal: `<h3>Видалити файл?</h3><p>${esc(f.name)}</p><p class="small muted">Файл буде видалено без можливості відновлення.</p><div class="row"><button class="p" style="background:var(--warn);border-color:var(--warn)" data-a="fdelok" data-path="${esc(f.path)}">Видалити</button><button data-a="close">Скасувати</button></div>` }); }
@@ -767,7 +788,7 @@ app.addEventListener('input', e => {
   if (t.dataset.mo) { p.months[+t.dataset.mo] = +t.value; return persist(p); }
   if (t.dataset.vi) { p.visits[+t.dataset.vi] = +t.value; return persist(p); }
 });
-app.addEventListener('change', e => { if (e.target.id === 'mephoto') return uploadMePhoto(e.target.files[0]); if (e.target.dataset.f === 'name') render(); if (e.target.dataset.f === 'sex') { const p = P(); if (p.sex !== 'Ж') { p.preg = false; persist(p); } render(); } if (e.target.dataset.up) uploadFiles(e.target.dataset.up, [...e.target.files]); });
+app.addEventListener('change', e => { if (e.target.dataset.ctlocal !== undefined) { const fs = [...e.target.files]; e.target.value = ''; const dir = fs[0]?.webkitRelativePath?.split('/')[0]; return openCTFiles(fs, dir || (fs.length === 1 ? fs[0].name : 'КТ')); } if (e.target.id === 'mephoto') return uploadMePhoto(e.target.files[0]); if (e.target.dataset.f === 'name') render(); if (e.target.dataset.f === 'sex') { const p = P(); if (p.sex !== 'Ж') { p.preg = false; persist(p); } render(); } if (e.target.dataset.up) uploadFiles(e.target.dataset.up, [...e.target.files]); });
 app.addEventListener('dragover', e => { const z = e.target.closest('[data-drop]'); if (z) { e.preventDefault(); z.classList.add('drag'); } });
 app.addEventListener('dragleave', e => { e.target.closest?.('[data-drop]')?.classList.remove('drag'); });
 app.addEventListener('drop', e => { const z = e.target.closest('[data-drop]'); if (z) { e.preventDefault(); uploadFiles(z.dataset.drop, [...e.dataTransfer.files]); } });
