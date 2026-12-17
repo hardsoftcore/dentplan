@@ -211,6 +211,46 @@ ${c.k === 'stl' && list.some(isStl) ? '<button class="p" style="margin-top:10px;
 <div class="note" style="margin-top:28px">Перегляд КТ і розбір записів руху щелепи будуть пізніше. Великі КТ (понад ${MAX_MB} МБ) теж пізніше: для них потрібне окреме сховище.</div>`;
 }
 
+// ---------- карта контактів (підказка) ----------
+// Для кожної вершини A: відстань до найближчої вершини B (мм), зі знаком: < 0 означає перекриття.
+async function nearestMap(A, B, R, onProgress) {
+  const pa = A.attributes.position.array, na = A.attributes.normal.array, pb = B.attributes.position.array;
+  const box = arr => { const m = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]; for (let i = 0; i < arr.length; i += 3) for (let k = 0; k < 3; k++) { const v = arr[i + k]; if (v < m[k]) m[k] = v; if (v > m[k + 3]) m[k + 3] = v; } return m; };
+  const inBox = (m, x, y, z) => x >= m[0] - R && x <= m[3] + R && y >= m[1] - R && y <= m[4] + R && z >= m[2] - R && z <= m[5] + R;
+  const ba = box(pa), bb = box(pb), inv = 1 / R, grid = new Map();
+  const key = (x, y, z) => (x * 73856093 ^ y * 19349663 ^ z * 83492791) | 0;
+  for (let i = 0; i < pb.length; i += 3) {
+    const x = pb[i], y = pb[i + 1], z = pb[i + 2]; if (!inBox(ba, x, y, z)) continue;
+    const k = key(Math.floor(x * inv), Math.floor(y * inv), Math.floor(z * inv)); let c = grid.get(k); if (!c) grid.set(k, c = []); c.push(i);
+  }
+  const n = pa.length / 3, out = new Float32Array(n).fill(Infinity), R2 = R * R;
+  for (let j = 0; j < n; j++) {
+    if (j % 60000 === 0) { onProgress?.(j / n); await new Promise(r => setTimeout(r)); }
+    const x = pa[3 * j], y = pa[3 * j + 1], z = pa[3 * j + 2]; if (!inBox(bb, x, y, z)) continue;
+    const cx = Math.floor(x * inv), cy = Math.floor(y * inv), cz = Math.floor(z * inv);
+    let best = R2, bi = -1;
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+      const c = grid.get(key(cx + dx, cy + dy, cz + dz)); if (!c) continue;
+      for (const i of c) { const ex = pb[i] - x, ey = pb[i + 1] - y, ez = pb[i + 2] - z, d2 = ex * ex + ey * ey + ez * ez; if (d2 < best) { best = d2; bi = i; } }
+    }
+    if (bi < 0) continue;
+    const d = Math.sqrt(best), dot = (pb[bi] - x) * na[3 * j] + (pb[bi + 1] - y) * na[3 * j + 1] + (pb[bi + 2] - z) * na[3 * j + 2];
+    out[j] = dot < 0 ? -d : d;
+  }
+  return out;
+}
+const CONTACT_LEVELS = [[0.1, [0.85, 0.2, 0.15], 'Контакт (до 0,1 мм)'], [0.3, [0.96, 0.58, 0.12], 'Майже (0,1–0,3 мм)'], [0.6, [0.98, 0.84, 0.3], 'Близько (0,3–0,6 мм)']];
+function paintContacts(mesh, dist, on) {
+  const g = mesh.geometry, mat = mesh.material;
+  if (!on) { mat.vertexColors = false; mat.color.setHex(mesh.userData.base); mat.needsUpdate = true; return; }
+  if (!g.attributes.color) {
+    const base = new mesh.material.color.constructor(mesh.userData.base), col = new Float32Array(dist.length * 3);
+    for (let j = 0; j < dist.length; j++) { const d = dist[j]; const lv = CONTACT_LEVELS.find(l => d <= l[0]); const c = lv ? lv[1] : [base.r, base.g, base.b]; col[3 * j] = c[0]; col[3 * j + 1] = c[1]; col[3 * j + 2] = c[2]; }
+    g.setAttribute('color', new mesh.geometry.attributes.position.constructor(col, 3));
+  }
+  mat.vertexColors = true; mat.color.setHex(0xffffff); mat.needsUpdate = true;
+}
+
 // ---------- перегляд файлів (3D і зображення) ----------
 const V3COL = [0xa99be0, 0x6fc2b8, 0xe6a3a3, 0xeee6d3];
 const ftext = f => f.name + ' ' + (f.note || '');
@@ -249,12 +289,22 @@ async function openViewer(start) {
   const ov = document.createElement('div'); ov.className = 'vw';
   document.body.append(ov); document.body.style.overflow = 'hidden';
   let alive = true, raf = 0, renderer = null, ro = null, meshes = null, fit = null, built = false;
+  const jaw = re => stls.findIndex(f => !isBite(f) && re.test(ftext(f)));
+  const ui = jaw(/upper|верх|maxil/i), li = jaw(/lower|ниж|mandib/i);
+  const C = { on: false, busy: false, prog: 0, dist: null, stats: null };
+  const contactSec = () => ui < 0 || li < 0 ? '' : `<div class="vw-sec"><div class="vw-sh">Підказки</div>
+<label class="vw-item"><input type="checkbox" data-vw-contact ${C.on ? 'checked' : ''} ${C.busy ? 'disabled' : ''}><span class="vw-n">Карта контактів зубів</span></label>
+${C.busy ? `<div class="small muted" style="margin:0 10px">Розрахунок… ${Math.round(C.prog * 100)}%</div>` : ''}
+${C.on && C.stats ? `<div class="clegend">${CONTACT_LEVELS.map(l => `<span><i style="background:rgb(${l[1].map(v => Math.round(v * 255)).join(',')})"></i>${l[2]}</span>`).join('')}</div>
+<div class="cfind small">${C.stats.contact ? `Зон контакту: ${C.stats.zones}.` : 'Щільних контактів не знайдено.'}${C.stats.over > 0.05 ? ` Найбільше перекриття: ${C.stats.over.toFixed(2).replace('.', ',')} мм.` : ''}<br><span class="muted">Порада: сховайте одну щелепу, щоб краще побачити контакти на іншій.</span></div>` : ''}
+<p class="small muted" style="margin:6px 10px 0">Автоматична підказка за сканами, не діагноз. Перевірте клінічно.</p></div>`;
 
   const side = () => `
 ${stls.length ? `<div class="vw-sec"><div class="vw-sh">3D-моделі <button class="g small" data-vw-reset ${V.mode !== '3d' ? 'hidden' : ''}>Скинути вигляд</button></div>
 ${stls.map((f, i) => `<label class="vw-item ${V.mode === '3d' ? '' : 'dim'}"><input type="checkbox" data-vw-on="${i}" ${V.on[i] ? 'checked' : ''}><i class="sw" style="background:${hex(v3color(f, i))}"></i><span class="vw-n">${label(f)}${isBite(f) ? '<span class="small muted"> · прикус</span>' : ''}</span></label>`).join('')}
 ${V.mode !== '3d' ? '<button class="vw-open" data-vw-3d>Показати 3D</button>' : ''}</div>` : ''}
 ${imgs.length ? `<div class="vw-sec"><div class="vw-sh">Фото та знімки</div><div class="vw-thumbs">${imgs.map((f, i) => `<button class="vw-th ${V.mode === 'img' && V.img === f ? 'on' : ''}" data-vw-img="${i}" title="${esc(f.name)}">${urls[f.path] ? `<img src="${urls[f.path]}" alt="">` : ''}<span>${label(f)}</span></button>`).join('')}</div></div>` : ''}
+${contactSec()}
 ${other.length ? `<div class="vw-sec"><div class="vw-sh">Інші файли</div>${other.map(f => `<a class="vw-item" ${urls[f.path] ? `href="${urls[f.path]}" target="_blank" rel="noopener"` : ''}><span class="thumb sm">${esc(f.name.split('.').pop().toUpperCase().slice(0, 4))}</span><span class="vw-n">${label(f)}<span class="small muted"><br>${esc(catName(f.cat))}</span></span></a>`).join('')}</div>` : ''}`;
 
   const title = () => V.mode === '3d' ? '3D-моделі' : label(V.img);
@@ -298,7 +348,7 @@ ${other.length ? `<div class="vw-sec"><div class="vw-sh">Інші файли</di
       renderer.domElement.style.display = V.mode === '3d' ? 'block' : 'none';
       scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a8a, 1.6));
       const key = new THREE.DirectionalLight(0xffffff, 1.6); camera.add(key); key.position.set(1, 1, 2); scene.add(camera);
-      meshes = geos.map((g, i) => { const bite = isBite(stls[i]); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: v3color(stls[i], i), roughness: 0.55, metalness: 0, side: THREE.DoubleSide, transparent: bite, opacity: bite ? 0.45 : 1, depthWrite: !bite, polygonOffset: bite, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.renderOrder = bite ? 1 : 0; m.visible = V.on[i]; scene.add(m); return m; });
+      meshes = geos.map((g, i) => { const bite = isBite(stls[i]); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: v3color(stls[i], i), vertexColors: false, roughness: 0.55, metalness: 0, side: THREE.DoubleSide, transparent: bite, opacity: bite ? 0.45 : 1, depthWrite: !bite, polygonOffset: bite, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.userData.base = v3color(stls[i], i); m.renderOrder = bite ? 1 : 0; m.visible = V.on[i]; scene.add(m); return m; });
       const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
       fit = () => {
         const b = new THREE.Box3(); meshes.filter(m => m.visible).forEach(m => b.expandByObject(m)); if (b.isEmpty()) meshes.forEach(m => b.expandByObject(m));
@@ -322,7 +372,30 @@ ${other.length ? `<div class="vw-sec"><div class="vw-sh">Інші файли</di
     if (b.dataset.vwImg !== undefined) { V.mode = 'img'; V.img = imgs[+b.dataset.vwImg]; ov.classList.remove('side-open'); return paint(); }
     if (b.dataset.vw3d !== undefined) { V.mode = '3d'; ov.classList.remove('side-open'); return paint(); }
   });
+  async function toggleContacts(on) {
+    C.on = on;
+    if (on && !C.dist) {
+      if (!meshes) { C.on = false; paint(); return toast('Спочатку дочекайтеся завантаження моделей'); }
+      C.busy = true; paint();
+      const prog = (base) => v => { const p2 = base + v / 2; if (p2 - C.prog > 0.04) { C.prog = p2; paint(); } };
+      const U = meshes[ui].geometry, L = meshes[li].geometry;
+      const du = await nearestMap(U, L, 0.6, prog(0)), dl = await nearestMap(L, U, 0.6, prog(0.5));
+      if (!alive) return;
+      C.dist = { [ui]: du, [li]: dl };
+      // зони: грубо, кластери контактних вершин нижньої щелепи по клітинках 3 мм
+      const pa = L.attributes.position.array, cells = new Set(); let contact = 0, over = 0;
+      for (let j = 0; j < dl.length; j++) { const d = dl[j]; if (d <= 0.1) { contact++; cells.add(Math.round(pa[3 * j] / 3) + ':' + Math.round(pa[3 * j + 1] / 3) + ':' + Math.round(pa[3 * j + 2] / 3)); } if (d < 0) over = Math.max(over, -d); }
+      for (const d of du) if (d < 0) over = Math.max(over, -d);
+      const seen = new Set(); let zones = 0;
+      for (const c of cells) { if (seen.has(c)) continue; zones++; const st = [c]; seen.add(c); while (st.length) { const [a, b, z] = st.pop().split(':').map(Number); for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) { const k = (a + dx) + ':' + (b + dy) + ':' + (z + dz); if (cells.has(k) && !seen.has(k)) { seen.add(k); st.push(k); } } } }
+      C.stats = { contact, over, zones }; C.busy = false;
+    }
+    if (C.dist) { paintContacts(meshes[ui], C.dist[ui], C.on); paintContacts(meshes[li], C.dist[li], C.on); }
+    if (V.mode !== '3d') V.mode = '3d';
+    paint();
+  }
   ov.addEventListener('change', e => {
+    if (e.target.dataset.vwContact !== undefined) return toggleContacts(e.target.checked);
     const i = e.target.dataset.vwOn; if (i === undefined) return;
     V.on[+i] = e.target.checked; if (meshes) meshes[+i].visible = e.target.checked;
     if (V.mode !== '3d') { V.mode = '3d'; paint(); }

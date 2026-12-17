@@ -201,3 +201,5 @@ button.ft-prev:not(:disabled):hover .ft-ext{color:var(--acc)}
 .ftile .fnote{margin-top:6px;font-size:13px;padding:5px 8px}
 .ft-act{display:flex;justify-content:flex-end;gap:2px;margin-top:4px}.ft-act button,.ft-act a{min-height:30px;padding:4px 8px;font-size:13px}
 @media(max-width:800px){.frow2{grid-template-columns:1fr;gap:16px;padding:18px}}
+.clegend{display:flex;flex-direction:column;gap:6px;margin:6px 10px 0;font-size:13px}.clegend span{display:flex;gap:8px;align-items:center}.clegend i{width:12px;height:12px;border-radius:50%}
+.cfind{margin:10px 10px 0;padding:8px 10px;border-radius:8px;background:var(--soft)}
