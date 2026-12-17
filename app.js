@@ -371,7 +371,7 @@ ${contactSec()}
 ${other.length ? `<div class="vw-sec"><div class="vw-sh">Інші файли</div>${other.map(f => `<a class="vw-item" ${urls[f.path] ? `href="${urls[f.path]}" target="_blank" rel="noopener"` : ''}><span class="thumb sm">${esc(f.name.split('.').pop().toUpperCase().slice(0, 4))}</span><span class="vw-n">${label(f)}<span class="small muted"><br>${esc(catName(f.cat))}</span></span></a>`).join('')}</div>` : ''}`;
 
   const title = () => V.mode === '3d' ? '3D-моделі' : label(V.img);
-  ov.innerHTML = `<header class="vw-top"><button class="g" data-vw-close>← До пацієнта</button><nav class="vw-crumbs small muted"><span>Пацієнти</span> / <span>${esc(p.name)}</span> / <span>Файли</span> / <b class="vw-title"></b></nav><span class="sp"></span><button class="g vw-tgl" data-vw-panel>Файли</button></header>
+  ov.innerHTML = `<header class="vw-top"><button class="g" data-vw-close>← До файлів</button><nav class="vw-crumbs small muted"><button class="crumb" data-vw-crumb="list">Пацієнти</button> / <button class="crumb" data-vw-crumb="card">${esc(p.name)}</button> / <button class="crumb" data-vw-crumb="files">Файли</button> / <b class="vw-title"></b></nav><span class="sp"></span><button class="g vw-tgl" data-vw-panel>Файли</button></header>
 <div class="vw-body"><aside class="vw-side"></aside><main class="vw-main"><div class="vw-stage"><div class="vw-msg"></div></div><div class="vw-hint small muted"></div></main></div>`;
   const $o = s => ov.querySelector(s), stage = $o('.vw-stage'), msg = $o('.vw-msg');
 
@@ -428,7 +428,8 @@ ${other.length ? `<div class="vw-sec"><div class="vw-sh">Інші файли</di
   }
 
   ov.addEventListener('click', e => {
-    const b = e.target.closest('[data-vw-close],[data-vw-img],[data-vw-3d],[data-vw-reset],[data-vw-panel]'); if (!b) return;
+    const b = e.target.closest('[data-vw-crumb],[data-vw-close],[data-vw-img],[data-vw-3d],[data-vw-reset],[data-vw-panel]'); if (!b) return;
+    if (b.dataset.vwCrumb) { const c = b.dataset.vwCrumb; close(); return c === 'list' ? go({ view: 'list', pid: null }) : go({ tab: c }); }
     if (b.dataset.vwClose !== undefined) return close();
     if (b.dataset.vwPanel !== undefined) return ov.classList.toggle('side-open');
     if (b.dataset.vwReset !== undefined) return fit?.();
