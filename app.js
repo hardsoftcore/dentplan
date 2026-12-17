@@ -236,12 +236,12 @@ function tChart(p) {
   const tooth = n => { const x = p.teeth[n]; return `<button class="tooth ${S.sel == n ? 'sel' : ''} ${n === 11 || n === 41 ? 'ml' : ''}" data-tooth="${n}" title="${n}: ${STAT[x.s][0]}"><b>${n}</b><span class="dot" style="background:${STAT[x.s][1]}"></span></button>`; };
   const W = n => p.wisdom || n % 10 !== 8;
   const up = UPPER.filter(W), lo = LOWER.filter(W), cols = `style="grid-template-columns:repeat(${up.length},minmax(0,1fr))"`;
-  return `<div class="split" style="margin-top:16px"><div class="sec" style="margin:0"><div class="row" style="justify-content:space-between"><h3>Зубна формула: ${up.length + lo.length} зубів, нумерація FDI</h3><span class="small muted">Пацієнт дивиться на нас: праворуч його ліва сторона</span></div>
+  return `<div class="split" style="margin-top:16px"><div class="sec" style="margin:0"><div class="row" style="justify-content:space-between"><h3>Зубна формула: ${up.length + lo.length} зубів, нумерація FDI</h3><span class="small muted">Пацієнт дивиться на нас: ліворуч на екрані його права сторона</span></div>
 <label class="chk" style="margin:8px 0"><input type="checkbox" id="wz" ${p.wisdom ? 'checked' : ''}>Показати зуби мудрості (18, 28, 38, 48)</label>
 <div class="small muted" style="margin:6px 0">Верхня щелепа, ${up.length} зубів</div><div class="jaw" ${cols}>${up.map(tooth).join('')}</div>
 <div style="height:10px"></div><div class="jaw lo" ${cols}>${lo.map(tooth).join('')}</div><div class="small muted" style="margin-top:6px">Нижня щелепа, ${lo.length} зубів</div>
 <div class="legend">${Object.values(STAT).map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('')}</div>
-<p class="small muted" style="margin:10px 0 0">Номер зуба = квадрант (1–4) + позиція (1–8). Зуби мудрості (вісімки) приховані, увімкніть, якщо вони є.</p></div>
+<p class="small muted" style="margin:10px 0 0">Нумерація FDI: перша цифра це чверть щелепи (1 верхня права, 2 верхня ліва, 3 нижня ліва, 4 нижня права), друга це номер зуба від центру (1–8). Вісімки приховані, увімкніть, якщо вони є.</p></div>
 <div class="sec" style="margin:0">${t ? `<h3>Зуб ${s}</h3><label style="margin-top:10px" for="ts">Стан</label><select id="ts">${Object.entries(STAT).map(([k, [n]]) => `<option value="${k}" ${t.s === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
 <label for="tn" style="margin-top:10px">Нотатка лікаря</label><textarea id="tn">${esc(t.n)}</textarea>
 <label style="margin-top:10px">Додати в план</label><div style="display:grid;gap:6px">${VN.map((v, i) => `<button data-addt="${i}">+ в «${v}»</button>`).join('')}</div>` : '<h3>Оберіть зуб</h3><p class="muted">Натисніть на зуб, щоб вказати стан і додати лікування в план.</p>'}</div></div>`;
