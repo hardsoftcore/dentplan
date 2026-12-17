@@ -225,18 +225,20 @@ const redirectTo = location.origin + location.pathname;
 app.addEventListener('submit', async e => {
   e.preventDefault();
   if (e.target.id === 'pf') {
+    const email = $('#pe').value.trim(), password = $('#pp').value;
     go({ busy: true });
-    const { error } = await sb.auth.signInWithPassword({ email: $('#pe').value.trim(), password: $('#pp').value });
+    const { error } = await sb.auth.signInWithPassword({ email, password });
     go({ busy: false });
     if (error) toast(authErr(error.message));
     return;
   }
   if (e.target.id === 'sf') {
+    const email = $('#se').value.trim(), password = $('#sp').value, full_name = $('#sn').value.trim();
     go({ busy: true });
-    const { data, error } = await sb.auth.signUp({ email: $('#se').value.trim(), password: $('#sp').value, options: { emailRedirectTo: redirectTo, data: { signup_role: 'doctor', full_name: $('#sn').value.trim() } } });
+    const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: redirectTo, data: { signup_role: 'doctor', full_name } } });
     go({ busy: false });
     if (error) return toast(authErr(error.message));
-    if (!data.session) { S.sent = $('#se').value.trim(); return go({ mode: 'login' }); }
+    if (!data.session) { S.sent = email; return go({ mode: 'login' }); }
     return;
   }
   if (e.target.id !== 'mf') return;
