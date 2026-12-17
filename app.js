@@ -8,7 +8,7 @@ const age = y => y ? new Date().getFullYear() - y : '';
 const sum = pl => pl.reduce((a, x) => a + x[2], 0);
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 2200); }
 
-const CONFIGURED = !SUPABASE_URL.includes('YOUR-PROJECT') && SUPABASE_ANON_KEY.startsWith('sb_') || SUPABASE_ANON_KEY.startsWith('eyJ');
+const CONFIGURED = !SUPABASE_URL.includes('YOUR-PROJECT') && (SUPABASE_ANON_KEY.startsWith('sb_') || SUPABASE_ANON_KEY.startsWith('eyJ'));
 let sb = null;
 if (CONFIGURED) {
   const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
