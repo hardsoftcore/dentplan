@@ -668,6 +668,33 @@ function toothSVG(n, f = []) {
 // розкриті вкладки в панелі зуба: за замовчуванням ті, де є позначки, і «Ураження»
 const isOpenG = (g, n) => S.openG && g in S.openG ? S.openG[g] : n > 0 || g === 'les' || g === 'need';
 const DRAWN = ['car', ...CROWNS, 'endo', 'cpart', 'c0', 'ap1', 'ap2', 'ap3', 'post', 'pulp', 'cfil', 'inlay', 'abut', 'heal', 'imp', 'miss', 'ven', 'ret', 'root', 'milk', 'disc', 'cerv', 'wedge', 'fis', 'calc', 'calc2', 'ph', 'g0'];
+const ico = b => `<svg class="lsym" viewBox="0 0 20 20" aria-hidden="true">${b}</svg>`;
+const LEGSYM = [
+  ['Карієс', ico('<rect x="4" y="4" width="12" height="12" rx="4" fill="#fff" stroke="#b7bcbc"/><path d="M4 4h12v4H4z" fill="#e59a00" clip-path="inset(0 round 4px)"/><circle cx="10" cy="11" r="2.5" fill="#e59a00"/>')],
+  ['Пломба', ico('<rect x="4" y="4" width="12" height="12" rx="4" fill="#fff" stroke="#b7bcbc"/><rect x="7" y="7" width="6" height="6" rx="2" fill="#3b82f6"/>')],
+  ['Коронка', ico('<rect x="4" y="4" width="12" height="12" rx="4" fill="#e4dafd" stroke="#8b5cf6" stroke-width="1.6"/>')],
+  ['Канал запломбований', ico('<path d="M10 3v14" stroke="#ec4899" stroke-width="2.6" stroke-linecap="round"/>')],
+  ['Періодонтит', ico('<circle cx="10" cy="10" r="5.5" fill="rgba(220,38,38,.25)" stroke="#dc2626"/>')],
+  ['Імплант', ico('<path d="M7 3h6l-1 14H8z" fill="#bfe6e1" stroke="#0e8f87"/><path d="M6.5 7h7M6.8 10.5h6.4M7.2 14h5.6" stroke="#0e8f87"/>')],
+  ['Немає зуба', ico('<path d="M4 4l12 12M16 4L4 16" stroke="#5d6168" stroke-width="2" stroke-linecap="round"/>')],
+  ['Корінь зуба', ico('<rect x="4" y="4" width="12" height="12" rx="4" fill="none" stroke="#9aa" stroke-dasharray="2 2"/>')],
+  ['Потрібно зробити', '<span class="need-ico">1</span>']];
+const QNAME = { 1: 'Верхня щелепа, праворуч', 2: 'Верхня щелепа, ліворуч', 3: 'Нижня щелепа, ліворуч', 4: 'Нижня щелепа, праворуч' };
+function toothCard(p, s, t) {
+  if (!t) return `<aside class="tpanel tcard empty"><h3>Карточка зуба</h3><p class="muted" style="margin:0">Натисніть на зуб на схемі, щоб відкрити його карточку: стан зуба, лікування та історію змін.</p></aside>`;
+  const x = normTooth(t), tab = S.ttab || 'state', nNeed = S.draft.need.length, hist = (x.hist || []).slice().reverse();
+  const head = `<div class="tc-head"><div class="tc-pic">${toothSVG(s, S.draft.find)}${occlSVG(s, S.draft.surf, S.draft.find)}</div>
+<div class="tc-t"><h3>Зуб ${s}</h3><div class="small muted">${QNAME[Math.floor(s / 10)] || ''}</div>${S.draft.find.length ? `<div class="acc-dots" style="margin-top:6px">${S.draft.find.map(k => FK(k) ? `<i style="background:${FK(k)[2]}" title="${FK(k)[1]}"></i>` : '').join('')}</div>` : '<div class="small muted" style="margin-top:4px">Позначок немає</div>'}</div>
+<div class="tc-btns"><button class="g ico" data-a="tfull" title="${S.tfull ? 'Згорнути' : 'Розгорнути на весь екран'}" aria-label="${S.tfull ? 'Згорнути' : 'Розгорнути'}">${S.tfull ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>' : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>'}</button><button class="g ico" data-a="tclose" title="Закрити" aria-label="Закрити карточку">✕</button></div></div>
+<div class="tc-tabs"><button class="${tab === 'state' ? 'on' : ''}" data-ttab="state">Стан зуба</button><button class="${tab === 'tx' ? 'on' : ''}" data-ttab="tx">Лікування${nNeed ? ` <span class="acc-n">${nNeed}</span>` : ''}</button></div>`;
+  const state = `<div class="tp-blk"><div class="tp-t">Поверхні</div><div class="surf-ed">${occlSVG(s, S.draft.surf, S.draft.find, true)}<div class="small muted">Натискайте на ділянку: карієс → пломба → чисто.<div class="surf-leg"><span><i style="background:${SURF_COL.car}"></i>Карієс</span><span><i style="background:${SURF_COL.fil}"></i>Пломба</span></div></div></div></div>
+<div class="tp-blk"><div class="tp-t">Що маємо</div>${FGROUPS.map(([g, gn]) => { const items = FIND.filter(f => f[3] === g), on = items.filter(f => S.draft.find.includes(f[0])), open = isOpenG(g, on.length); return `<div class="acc ${open ? 'open' : ''}"><button class="acc-h" data-grp="${g}"><span>${gn}</span>${on.length ? `<span class="acc-dots">${on.map(f => `<i style="background:${f[2]}" title="${f[1]}"></i>`).join('')}</span>` : ''}<span class="acc-c">${open ? '−' : '+'}</span></button>${open ? `<div class="clist">${items.map(([k, n, c, , ex]) => { const fs = FSETS[ex]; if (fs) { if (Object.keys(fs[1])[0] !== k) return ''; return `<div class="fset"><div class="fset-l">${fs[0]}</div><div class="chips">${Object.entries(fs[1]).map(([kk, lbl]) => `<button class="chip ${S.draft.find.includes(kk) ? 'on' : ''}" data-dchip="${kk}" style="--c:${FK(kk)[2]}">${lbl}</button>`).join('')}</div></div>`; } return `<label class="chk"><input type="checkbox" data-dfind="${k}" ${S.draft.find.includes(k) ? 'checked' : ''}><i class="mk" style="background:${c}"></i>${n}</label>`; }).join('')}</div>` : ''}</div>`; }).join('')}</div>
+<div><label for="tn">Нотатка лікаря</label><textarea id="tn">${esc(S.draft.n)}</textarea></div>`;
+  const tx = `<div class="tp-blk"><div class="tp-t">Що потрібно зробити</div><div class="clist">${TPROC.map(v => `<label class="chk"><input type="checkbox" data-dneed="${esc(v)}" ${S.draft.need.includes(v) ? 'checked' : ''}>${v}</label>`).join('')}</div><p class="small muted" style="margin:6px 0 0">Попередній список, уточнимо з лікарем. Обране потрапить у плани лікування.</p></div>
+<div class="tp-blk"><div class="tp-t">Історія змін</div>${hist.length ? `<ul class="tc-hist">${hist.map(h => `<li><span class="small muted">${fdate(h.at)}${h.by ? ' · ' + esc(h.by) : ''}</span>${h.add?.length ? `<div><b>Додано:</b> ${h.add.map(k => FK(k)?.[1] || k).join(', ')}</div>` : ''}${h.rem?.length ? `<div><b>Прибрано:</b> ${h.rem.map(k => FK(k)?.[1] || k).join(', ')}</div>` : ''}${h.need?.length ? `<div><b>Зробити:</b> ${h.need.map(esc).join(', ')}</div>` : ''}${h.n ? `<div class="muted">«${esc(h.n)}»</div>` : ''}</li>`).join('')}</ul>` : '<p class="small muted" style="margin:0">Змін ще немає. Після «Застосувати» тут з\'явиться запис з датою.</p>'}</div>`;
+  return `${S.tfull ? '<div class="tc-back" data-a="tfull"></div>' : ''}<div class="tc-scrim" data-a="tclose"></div><aside class="tpanel tcard ${S.tfull ? 'full' : ''}">${head}<div class="tc-body">${tab === 'state' ? state : tx}</div>
+<div class="tp-act">${S.dirty ? '<span class="tag a">не збережено</span>' : ''}<button class="p" data-a="tapply">Застосувати до зуба ${s}</button>${S.dirty ? '<button class="g" data-a="tcancel">Скасувати</button>' : ''}</div></aside>`;
+}
 function tChart(p) {
   const s = S.sel, t = s && p.teeth[s];
   const tooth = n => { const x = normTooth(p.teeth[n]); const f = x.find || []; const nd = (x.need || []).length; const up = isUpper(n);
@@ -689,15 +716,12 @@ function tChart(p) {
 <div class="jaw lo" style="--n:${n8}">${row(LOWER)}</div>
 <div class="jaw-lbl">Нижня щелепа</div>
 <div class="chart-foot">
-<div class="legend">${(() => { const used = new Set(); Object.values(p.teeth).forEach(t => { (t.find || []).forEach(k => used.add(k)); Object.values(t.surf || {}).forEach(k => used.add(k)); }); const l = FIND.filter(f => used.has(f[0]) && !['ph', 'g0'].includes(f[0])); return l.length ? l.map(([, n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('') : '<span>Позначок поки немає. Натисніть на зуб.</span>'; })()}</div>
+<div class="legend sym">${LEGSYM.map(([n, svg]) => `<span>${svg}${n}</span>`).join('')}</div>
+${(() => { const used = new Set(); Object.values(p.teeth).forEach(t => (t.find || []).forEach(k => used.add(k))); const l = FIND.filter(f => used.has(f[0]) && !DRAWN.includes(f[0]) && f[0] !== 'fil'); return l.length ? `<div class="legend"><span class="muted">Інші позначки (смужка під зубом):</span>${l.map(([, n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('')}</div>` : ''; })()}
+
 <div class="w8"><span class="muted">Зуби мудрості</span>${[18, 28, 38, 48].map(n => `<label class="pill ${w8(n) ? 'on' : ''}"><input type="checkbox" data-w8="${n}" ${w8(n) ? 'checked' : ''} hidden>${n}</label>`).join('')}</div>
 </div></div>
-<aside class="tpanel">${t ? `<div class="tp-h"><h3>Зуб ${s}</h3>${S.dirty ? '<span class="tag a">не збережено</span>' : ''}</div>
-<div class="tp-blk"><div class="tp-t">Поверхні</div><div class="surf-ed">${occlSVG(s, S.draft.surf, S.draft.find, true)}<div class="small muted">Натискайте на ділянку: карієс → пломба → чисто.<div class="surf-leg"><span><i style="background:${SURF_COL.car}"></i>Карієс</span><span><i style="background:${SURF_COL.fil}"></i>Пломба</span></div></div></div></div>
-<div class="tp-blk"><div class="tp-t">Що маємо</div>${FGROUPS.map(([g, gn]) => { const items = FIND.filter(f => f[3] === g), on = items.filter(f => S.draft.find.includes(f[0])), open = isOpenG(g, on.length); return `<div class="acc ${open ? 'open' : ''}"><button class="acc-h" data-grp="${g}"><span>${gn}</span>${on.length ? `<span class="acc-dots">${on.map(f => `<i style="background:${f[2]}" title="${f[1]}"></i>`).join('')}</span>` : ''}<span class="acc-c">${open ? '−' : '+'}</span></button>${open ? `<div class="clist">${items.map(([k, n, c, , ex]) => { const fs = FSETS[ex]; if (fs) { if (Object.keys(fs[1])[0] !== k) return ''; return `<div class="fset"><div class="fset-l">${fs[0]}</div><div class="chips">${Object.entries(fs[1]).map(([kk, lbl]) => `<button class="chip ${S.draft.find.includes(kk) ? 'on' : ''}" data-dchip="${kk}" style="--c:${FK(kk)[2]}">${lbl}</button>`).join('')}</div></div>`; } return `<label class="chk"><input type="checkbox" data-dfind="${k}" ${S.draft.find.includes(k) ? 'checked' : ''}><i class="mk" style="background:${c}"></i>${n}</label>`; }).join('')}</div>` : ''}</div>`; }).join('')}</div>
-<div class="tp-blk">${(() => { const on = S.draft.need.length, open = isOpenG('need', on); return `<div class="acc ${open ? 'open' : ''}"><button class="acc-h" data-grp="need"><span class="tp-t" style="margin:0">Що потрібно зробити</span>${on ? `<span class="acc-n">${on}</span>` : ''}<span class="acc-c">${open ? '−' : '+'}</span></button>${open ? `<div class="clist">${TPROC.map(x => `<label class="chk"><input type="checkbox" data-dneed="${esc(x)}" ${S.draft.need.includes(x) ? 'checked' : ''}>${x}</label>`).join('')}</div><p class="small muted" style="margin:6px 0 0">Попередній список, уточнимо з лікарем.</p>` : ''}</div>`; })()}</div>
-<div><label for="tn">Нотатка лікаря</label><textarea id="tn">${esc(S.draft.n)}</textarea></div>
-<div class="tp-act"><button class="p" data-a="tapply">Застосувати до зуба ${s}</button>${S.dirty ? '<button class="g" data-a="tcancel">Скасувати</button>' : ''}</div>` : '<h3>Оберіть зуб</h3><p class="muted" style="margin:0">Натисніть на зуб, позначте, що маємо і що потрібно зробити, і натисніть «Застосувати».</p>'}</aside></div>`;
+${toothCard(p, s, t)}</div>`;
 }
 
 function tPlans(p) {
@@ -804,8 +828,11 @@ app.addEventListener('submit', async e => {
 });
 
 app.addEventListener('click', async e => {
-  const b = e.target.closest('[data-a],[data-tab],[data-open],[data-tooth],[data-addt],[data-rec],[data-rm],[data-addp],[data-pv],[data-fdel],[data-ct],[data-3d],[data-view],[data-surf],[data-grp],[data-dchip],#mb'); if (!b) return;
+  const b = e.target.closest('[data-a],[data-tab],[data-open],[data-tooth],[data-addt],[data-rec],[data-rm],[data-addp],[data-pv],[data-fdel],[data-ct],[data-3d],[data-view],[data-surf],[data-grp],[data-dchip],[data-ttab],#mb'); if (!b) return;
   const d = b.dataset, p = P();
+  if (d.ttab) return go({ ttab: d.ttab });
+  if (d.a === 'tfull') return go({ tfull: !S.tfull });
+  if (d.a === 'tclose') { if (S.dirty) toast(`Зміни для зуба ${S.sel} не збережено`); return go({ sel: null, tfull: false, dirty: false }); }
   if (d.a === 'theme') { localStorage.setItem('theme', themeNow() === 'dark' ? 'light' : 'dark'); applyTheme(); return go({}); }
   if (b.id === 'mb' && e.target === b) return go({ modal: null });
   if (d.open) return go({ pid: +d.open, view: 'pt', tab: 'card', sel: null, dirty: false });
@@ -839,7 +866,7 @@ app.addEventListener('click', async e => {
       if (S.demo) return go({ demo: false, role: null, pts: [], pid: null, view: 'list' });
       await sb.auth.signOut(); return go({ user: null, role: null, pts: [], pid: null, view: 'list', sent: null, busy: false });
     case 'back': return go({ view: 'list', pid: null });
-    case 'tapply': { const x = p.teeth[S.sel]; const sv = Object.values(S.draft.surf); const fs = new Set(S.draft.find); if (sv.includes('car')) fs.add('car'); if (sv.includes('fil')) fs.add('fil'); x.find = FIND.map(f => f[0]).filter(k => fs.has(k)); x.need = [...S.draft.need]; x.n = S.draft.n; x.surf = { ...S.draft.surf }; delete x.s; delete x.marks; persist(p, true); toast(`Зуб ${S.sel} збережено`); return go({ dirty: false, draft: { ...S.draft, find: [...x.find] } }); }
+    case 'tapply': { const x = p.teeth[S.sel]; const sv = Object.values(S.draft.surf); const fs = new Set(S.draft.find); if (sv.includes('car')) fs.add('car'); if (sv.includes('fil')) fs.add('fil'); const prevF = x.find || [], prevN = x.n || ''; x.find = FIND.map(f => f[0]).filter(k => fs.has(k)); const add = x.find.filter(k => !prevF.includes(k)), rem = prevF.filter(k => !x.find.includes(k)); const needCh = JSON.stringify(x.need || []) !== JSON.stringify(S.draft.need); if (add.length || rem.length || needCh || prevN !== S.draft.n) x.hist = [...(x.hist || []), { at: new Date().toISOString(), by: S.demo ? 'Демо' : (S.me?.full_name || S.user?.email || ''), add, rem, need: needCh ? [...S.draft.need] : [], n: prevN !== S.draft.n ? S.draft.n : '' }].slice(-40); x.need = [...S.draft.need]; x.n = S.draft.n; x.surf = { ...S.draft.surf }; delete x.s; delete x.marks; persist(p, true); toast(`Зуб ${S.sel} збережено`); return go({ dirty: false, draft: { ...S.draft, find: [...x.find] } }); }
     case 'tcancel': { const x = normTooth(p.teeth[S.sel]); return go({ dirty: false, draft: { find: [...x.find], need: [...(x.need || [])], n: x.n || '', surf: { ...(x.surf || {}) } } }); }
     case 'home': return S.role === 'dr' ? go({ view: 'list', pid: null }) : null;
     case 'profile': return go({ view: 'profile', pid: null });

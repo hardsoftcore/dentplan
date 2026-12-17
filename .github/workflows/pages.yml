@@ -18,6 +18,9 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Previous version at /prev/ (branch "prev")
+        run: |
+          git fetch --depth=1 origin prev && mkdir -p prev && git archive FETCH_HEAD | tar -x -C prev && rm -rf prev/.github || echo "no prev branch"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
