@@ -19,6 +19,10 @@ if (CONFIGURED) {
 // ---------- справочники ----------
 const STAT = { ok: ['Здоровий', 'light-dark(#e3e5e8,#2a3430)'], car: ['Карієс', '#e59a00'], fil: ['Пломба', '#3b82f6'], cr: ['Коронка', '#8b5cf6'], endo: ['Канали', '#ec4899'], miss: ['Немає зуба', '#0b0b10'], imp: ['Імплант', '#0e8f87'], tx: ['Потрібне лікування', '#d93b2b'] };
 const PRICE = [['Консультація, діагностика', 800], ['Професійна гігієна', 1500], ['Лікування карієсу', 2000], ['Лікування каналів', 4500], ['Видалення зуба', 1200], ['Імплант під ключ', 25000], ['Синус-ліфтинг', 15000], ['Коронка металокераміка', 6000], ['Коронка цирконій', 10000], ['Вініри E.max', 12000], ['Брекети метал, 1 щелепа', 25000], ['Брекети кераміка, 1 щелепа', 35000], ['Елайнери, курс', 90000], ['Ретейнер', 3000], ['Відбілювання', 6000]];
+const FIND = [['car', 'Карієс', '#e59a00'], ['fil', 'Пломба', '#3b82f6'], ['cr', 'Коронка', '#8b5cf6'], ['endo', 'Канали ліковані', '#ec4899'], ['miss', 'Немає зуба', '#0b0b10'], ['imp', 'Імплант', '#0e8f87'], ['tx', 'Потрібне лікування', '#d93b2b'], ['calc', 'Зубний камінь', '#8d6e3f'], ['rec', 'Рецесія', '#c2185b'], ['ven', 'Фасетка', '#5b7cfa'], ['crack', 'Тріщина / відлам', '#6d4c41'], ['wear', 'Стирання емалі', '#9e9d24'], ['mob', 'Рухомість зуба', '#ef6c00'], ['pock', 'Пародонтальна кишеня', '#ad1457'], ['ret', 'Ретенований зуб', '#455a64']];
+const FK = k => FIND.find(f => f[0] === k);
+// старі дані: s (один стан) + marks -> find (список)
+const normTooth = t => { if (!t.find) { t.find = [...(t.s && t.s !== 'ok' ? [t.s] : []), ...(t.marks || [])].filter((k, i, a) => FK(k) && a.indexOf(k) === i); } return t; };
 const TMARK = [['calc', 'Зубний камінь', '#8d6e3f'], ['rec', 'Рецесія', '#c2185b'], ['imp', 'Імплант', '#0e8f87'], ['ven', 'Фасетка', '#5b7cfa'], ['crack', 'Тріщина / відлам', '#6d4c41'], ['wear', 'Стирання емалі', '#9e9d24'], ['mob', 'Рухомість зуба', '#ef6c00'], ['pock', 'Пародонтальна кишеня', '#ad1457'], ['ret', 'Ретенований зуб', '#455a64']];
 const TPROC = ['Лікування карієсу', 'Пломба', 'Реставрація', 'Лікування каналів', 'Коронка', 'Видалення', 'Імплант'];
 const VN = ['Базовий', 'Оптимальний', 'Покращений'];
@@ -28,7 +32,7 @@ const VD = ['Вирішує головну проблему, бюджетні м
 const UPPER = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28];
 const LOWER = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
 const ADULT_TEETH = [...UPPER, ...LOWER];
-const mkTeeth = (o = {}) => { const t = {}; for (const n of ADULT_TEETH) t[n] = { s: 'ok', n: '' }; return Object.assign(t, o); };
+const mkTeeth = (o = {}) => { const t = {}; for (const n of ADULT_TEETH) t[n] = { find: [], need: [], n: '' }; for (const [k, v] of Object.entries(o)) t[k] = normTooth({ ...v }); return t; };
 
 const blankPatient = () => ({ name: 'Новий пацієнт', by: '', sex: 'Ж', phone: '', email: '', addr: '', complaint: '', hist: '', meds: '', allergy: '', chronic: '', habits: '', preg: false, smoke: false, cons1: false, cons2: false, cons3: false, doctor: '', status: 'Новий', next: '—', wisdom: false, w8: {}, files: [], teeth: mkTeeth(), plans: [[], [], []], months: [12, 12, 12], visits: [10, 10, 10], rec: 1, chosen: null });
 
@@ -489,14 +493,14 @@ async function deleteFile(path) {
 
 function tChart(p) {
   const s = S.sel, t = s && p.teeth[s];
-  const tooth = n => { const x = p.teeth[n]; return `<button class="tooth ${S.sel == n ? 'sel' : ''} ${x.s !== 'ok' ? 'has' : ''}" data-tooth="${n}" title="${n}: ${STAT[x.s][0]}"><b>${n}</b><span class="dot" style="${x.s !== 'ok' ? `background:${STAT[x.s][1]}` : ''}"></span>${(x.marks || []).length ? `<span class="marks">${x.marks.map(k => { const m = TMARK.find(z => z[0] === k); return m ? `<i style="background:${m[2]}" title="${m[1]}"></i>` : ''; }).join('')}</span>` : ''}${(x.need || []).length ? `<span class="need" title="${esc(x.need.join(', '))}">${x.need.length}</span>` : ''}</button>`; };
+  const tooth = n => { const x = normTooth(p.teeth[n]); const f = x.find || []; const nd = (x.need || []).length;
+    return `<button class="tooth ${S.sel == n ? 'sel' : ''}" data-tooth="${n}" title="${n}${f.length ? ': ' + f.map(k => FK(k)[1]).join(', ') : ''}${nd ? ' · зробити: ' + x.need.join(', ') : ''}"><b>${n}</b><span class="segs">${f.map(k => `<i style="background:${FK(k)[2]}"></i>`).join('')}</span>${nd ? `<span class="need">${nd}</span>` : ''}</button>`; };
   const w8 = n => !!(p.wisdom === true || (p.w8 || {})[n]);
   const any8 = [18, 28, 38, 48].some(w8);
   const half = list => list.map(n => n % 10 !== 8 ? tooth(n) : w8(n) ? tooth(n) : any8 ? '<div></div>' : '').join('');
   const row = list => `<div class="jaw-half">${half(list.slice(0, 8))}</div><div class="jaw-mid"></div><div class="jaw-half">${half(list.slice(8))}</div>`;
   const cnt = list => list.filter(n => n % 10 !== 8 || w8(n)).length;
   const n8 = any8 ? 8 : 7;
-  const used = Object.keys(STAT).filter(k => k !== 'ok' && k !== 'imp');
   return `<div class="chart-wrap"><div class="chart">
 <div class="chart-h"><h3>Зубна формула</h3><span class="muted small">${cnt(UPPER) + cnt(LOWER)} зубів</span></div>
 <div class="jaw-lbl">Верхня щелепа</div>
@@ -504,14 +508,14 @@ function tChart(p) {
 <div class="jaw lo" style="--n:${n8}">${row(LOWER)}</div>
 <div class="jaw-lbl">Нижня щелепа</div>
 <div class="chart-foot">
-<div class="legend">${used.map(k => `<span><i style="background:${STAT[k][1]}"></i>${STAT[k][0]}</span>`).join('')}${TMARK.map(([, n, c]) => `<span><i class="sq" style="background:${c}"></i>${n}</span>`).join('')}</div>
+<div class="legend">${FIND.map(([, n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('')}</div>
 <div class="w8"><span class="muted">Зуби мудрості</span>${[18, 28, 38, 48].map(n => `<label class="pill ${w8(n) ? 'on' : ''}"><input type="checkbox" data-w8="${n}" ${w8(n) ? 'checked' : ''} hidden>${n}</label>`).join('')}</div>
 </div></div>
-<aside class="tpanel">${t ? `<h3>Зуб ${s}</h3>
-<div><label for="ts">Стан</label><select id="ts">${Object.entries(STAT).map(([k, [n]]) => `<option value="${k}" ${t.s === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-<div><label for="tn">Нотатка лікаря</label><textarea id="tn">${esc(t.n)}</textarea></div>
-<div><label>Позначити</label><div class="clist">${TMARK.map(([k, n, c]) => `<label class="chk"><input type="checkbox" data-mark="${k}" ${(t.marks || []).includes(k) ? 'checked' : ''}><i class="mk" style="background:${c}"></i>${n}</label>`).join('')}</div></div>
-<div><label>Що потрібно зробити</label><div class="clist">${TPROC.map(x => `<label class="chk"><input type="checkbox" data-need="${esc(x)}" ${(t.need || []).includes(x) ? 'checked' : ''}>${x}</label>`).join('')}</div><p class="small muted" style="margin:8px 0 0">Попередній список, уточнимо з лікарем.</p></div>` : '<h3>Оберіть зуб</h3><p class="muted" style="margin:0">Натисніть на зуб, щоб вказати стан і додати лікування в план.</p>'}</aside></div>`;
+<aside class="tpanel">${t ? `<div class="tp-h"><h3>Зуб ${s}</h3>${S.dirty ? '<span class="tag a">не збережено</span>' : ''}</div>
+<div class="tp-blk"><div class="tp-t">Що маємо</div><div class="clist">${FIND.map(([k, n, c]) => `<label class="chk"><input type="checkbox" data-dfind="${k}" ${S.draft.find.includes(k) ? 'checked' : ''}><i class="mk" style="background:${c}"></i>${n}</label>`).join('')}</div></div>
+<div class="tp-blk"><div class="tp-t">Що потрібно зробити</div><div class="clist">${TPROC.map(x => `<label class="chk"><input type="checkbox" data-dneed="${esc(x)}" ${S.draft.need.includes(x) ? 'checked' : ''}>${x}</label>`).join('')}</div><p class="small muted" style="margin:6px 0 0">Попередній список, уточнимо з лікарем.</p></div>
+<div><label for="tn">Нотатка лікаря</label><textarea id="tn">${esc(S.draft.n)}</textarea></div>
+<div class="tp-act"><button class="p" data-a="tapply">Застосувати до зуба ${s}</button>${S.dirty ? '<button class="g" data-a="tcancel">Скасувати</button>' : ''}</div>` : '<h3>Оберіть зуб</h3><p class="muted" style="margin:0">Натисніть на зуб, позначте, що маємо і що потрібно зробити, і натисніть «Застосувати».</p>'}</aside></div>`;
 }
 
 function tPlans(p) {
@@ -594,9 +598,9 @@ app.addEventListener('click', async e => {
   const b = e.target.closest('[data-a],[data-tab],[data-open],[data-tooth],[data-addt],[data-rec],[data-rm],[data-addp],[data-pv],[data-fdel],[data-3d],[data-view],#mb'); if (!b) return;
   const d = b.dataset, p = P();
   if (b.id === 'mb' && e.target === b) return go({ modal: null });
-  if (d.open) return go({ pid: +d.open, view: 'pt', tab: 'card', sel: null });
+  if (d.open) return go({ pid: +d.open, view: 'pt', tab: 'card', sel: null, dirty: false });
   if (d.tab) return go({ tab: d.tab });
-  if (d.tooth) return go({ sel: +d.tooth });
+  if (d.tooth) { if (S.dirty && S.sel !== +d.tooth) toast(`Зміни для зуба ${S.sel} не збережено`); const x = normTooth(p.teeth[+d.tooth]); return go({ sel: +d.tooth, dirty: false, draft: { find: [...x.find], need: [...(x.need || [])], n: x.n || '' } }); }
   if (d.addt) { const t = p.teeth[S.sel]; p.plans[+d.addt].push([S.sel, t.s === 'miss' ? 'Імплант під ключ' : t.s === 'car' ? 'Лікування карієсу' : 'Лікування каналів', t.s === 'miss' ? 25000 : t.s === 'car' ? 2000 : 4500]); toast('Додано в «' + VN[+d.addt] + '»'); return persist(p); }
   if (d.rec) { p.rec = +d.rec; persist(p); return go({}); }
   if (d.rm) { const [v, i] = d.rm.split(':'); p.plans[v].splice(i, 1); persist(p); return go({}); }
@@ -621,6 +625,8 @@ app.addEventListener('click', async e => {
       if (S.demo) return go({ demo: false, role: null, pts: [], pid: null, view: 'list' });
       await sb.auth.signOut(); return go({ user: null, role: null, pts: [], pid: null, view: 'list', sent: null, busy: false });
     case 'back': return go({ view: 'list', pid: null });
+    case 'tapply': { const x = p.teeth[S.sel]; x.find = [...S.draft.find]; x.need = [...S.draft.need]; x.n = S.draft.n; delete x.s; delete x.marks; persist(p, true); toast(`Зуб ${S.sel} збережено`); return go({ dirty: false }); }
+    case 'tcancel': { const x = normTooth(p.teeth[S.sel]); return go({ dirty: false, draft: { find: [...x.find], need: [...(x.need || [])], n: x.n || '' } }); }
     case 'home': return S.role === 'dr' ? go({ view: 'list', pid: null }) : null;
     case 'profile': return go({ view: 'profile', pid: null });
     case 'mephoto-del': { if (!S.demo && S.me.photo) await sb.storage.from('doctor-photos').remove([S.me.photo]); delete S.me.photo; saveMe(true); return go({}); }
@@ -643,11 +649,9 @@ app.addEventListener('input', e => {
   if (!p) return;
   if (t.dataset.f) { p[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? +t.value : t.value; return persist(p); }
   if (t.dataset.fnote) { const f = p.files.find(x => x.path === t.dataset.fnote); if (f) { f.note = t.value; persist(p); } return; }
-  if (t.dataset.mark) { const tt = p.teeth[S.sel]; const set = new Set(tt.marks || []); t.checked ? set.add(t.dataset.mark) : set.delete(t.dataset.mark); tt.marks = TMARK.map(m => m[0]).filter(k => set.has(k)); persist(p); return go({}); }
-  if (t.dataset.need) { const tt = p.teeth[S.sel]; const set = new Set(tt.need || []); t.checked ? set.add(t.dataset.need) : set.delete(t.dataset.need); tt.need = TPROC.filter(x => set.has(x)); persist(p); return go({}); }
   if (t.dataset.w8) { const n = +t.dataset.w8; if (p.wisdom === true) p.w8 = { 18: true, 28: true, 38: true, 48: true }; p.wisdom = false; p.w8 = { ...(p.w8 || {}), [n]: t.checked }; if (!t.checked && S.sel === n) S.sel = null; persist(p); return go({}); }
-  if (t.id === 'ts') { p.teeth[S.sel].s = t.value; persist(p); return go({}); }
-  if (t.id === 'tn') { p.teeth[S.sel].n = t.value; return persist(p); }
+  if (t.dataset.dfind || t.dataset.dneed) { const key = t.dataset.dfind ? 'find' : 'need', v = t.dataset.dfind || t.dataset.dneed, order = t.dataset.dfind ? FIND.map(f => f[0]) : TPROC; const set = new Set(S.draft[key]); t.checked ? set.add(v) : set.delete(v); S.draft[key] = order.filter(k => set.has(k)); return go({ dirty: true }); }
+  if (t.id === 'tn') { S.draft.n = t.value; if (!S.dirty) { S.dirty = true; const h = document.querySelector('.tp-h'); if (h && !h.querySelector('.tag')) h.insertAdjacentHTML('beforeend', '<span class="tag a">не збережено</span>'); } return; }
   if (t.dataset.mo) { p.months[+t.dataset.mo] = +t.value; return persist(p); }
   if (t.dataset.vi) { p.visits[+t.dataset.vi] = +t.value; return persist(p); }
 });

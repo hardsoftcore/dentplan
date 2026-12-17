@@ -223,3 +223,8 @@ button.ft-prev:not(:disabled):hover .ft-ext{color:var(--acc)}
 .clist .chk input{width:18px;height:18px;flex:none;accent-color:var(--acc)}
 .clist .mk{width:10px;height:10px;border-radius:2px;flex:none}
 .tooth .marks{flex-wrap:wrap;justify-content:center;max-width:90%;height:auto}
+.tooth .segs{display:flex;width:70%;height:10px;border-radius:4px;overflow:hidden;gap:1px}.tooth .segs i{flex:1}
+.tp-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tp-blk{border-top:1px solid var(--line);padding-top:14px}.tp-t{font-weight:600;font-size:14px;margin-bottom:6px}
+.tp-act{display:flex;gap:8px;flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg);padding:10px 0 2px}.tp-act .p{flex:1}
+@media(max-width:900px){.tooth .segs{height:7px}}
