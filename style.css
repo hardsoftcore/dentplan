@@ -428,3 +428,25 @@ html{background:#0b1730}
 html[data-sky=night] .sky-veil{background:light-dark(linear-gradient(180deg,rgba(236,242,248,.62),rgba(236,242,248,.72)),linear-gradient(180deg,rgba(5,10,14,.25),rgba(5,10,14,.45)))}
 html[data-sky=dusk] .sky-veil,html[data-sky=dawn] .sky-veil{background:light-dark(linear-gradient(180deg,rgba(250,244,246,.42),rgba(250,244,246,.58)),linear-gradient(180deg,rgba(5,10,14,.35),rgba(5,10,14,.5)))}
 h1,h2{text-shadow:light-dark(0 1px 14px rgba(255,255,255,.55),0 1px 14px rgba(0,0,0,.45))}
+/* art chart */
+.art-jaw .jaw-half{display:flex;gap:0;align-items:stretch}
+.art-jaw{grid-template-columns:minmax(0,1fr) 6px minmax(0,1fr)}
+.tooth.is-art{padding:2px 0;gap:4px;min-width:0;border-radius:10px}
+.art-c{position:relative;display:block;width:100%}
+.art-c .art{display:block;width:100%;background-repeat:no-repeat}
+.art-c svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.art.a-miss{opacity:.18}
+.art.a-ret{opacity:.55;outline:2px dashed #455a64;outline-offset:-4px;border-radius:8px}
+.art.a-milk{transform:scale(.85)}
+.up .art.a-noroot-up{-webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,.12) 0 52%,#000 62%);mask-image:linear-gradient(to bottom,rgba(0,0,0,.12) 0 52%,#000 62%)}
+.lo .art.a-noroot-lo{-webkit-mask-image:linear-gradient(to top,rgba(0,0,0,.12) 0 50%,#000 60%);mask-image:linear-gradient(to top,rgba(0,0,0,.12) 0 50%,#000 60%)}
+.up .art.a-nocrown-up{-webkit-mask-image:linear-gradient(to bottom,#000 0 54%,rgba(0,0,0,.12) 62%);mask-image:linear-gradient(to bottom,#000 0 54%,rgba(0,0,0,.12) 62%)}
+.lo .art.a-nocrown-lo{-webkit-mask-image:linear-gradient(to top,#000 0 50%,rgba(0,0,0,.12) 58%);mask-image:linear-gradient(to top,#000 0 50%,rgba(0,0,0,.12) 58%)}
+.tooth.is-art b{font-size:12px}
+.tc-pic .art-c{width:56px}.tc-pic{width:60px}
+.tcard.full .tc-pic,.tcard.full .tc-pic .art-c{width:90px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;background:var(--glass2)}
+.seg button{border:0;background:none;min-height:0;padding:4px 12px;border-radius:999px;font-size:13px;color:var(--mute)}
+.seg button.on{background:var(--acc);color:#fff;box-shadow:0 0 12px rgba(34,195,214,.35)}
+.chart-h{align-items:center}
+@media(max-width:900px){.tooth.is-art b{font-size:10px}.tooth.is-art{padding:1px 0;gap:2px}}

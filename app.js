@@ -594,7 +594,7 @@ const applyTheme = () => { const t = themeNow(); document.documentElement.style.
 applyTheme();
 initSky();
 const skyBtn = () => `<button class="g theme-b sky-b" data-a="skymenu" title="Небо і погода" aria-label="Небо і погода"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 11.5 3.3 3.3 0 0 0 7 18z"/></svg>${weatherText() ? `<small>${weatherText()}</small>` : ''}</button>`;
-const skyMenu = () => `<h3>Небо на фоні</h3><p class="small muted">Фон змінюється за часом доби на вашому пристрої.</p><div class="chips" style="margin:10px 0 16px">${Object.entries(skyNames).map(([k, n]) => `<button class="chip ${skyMode() === k ? 'on' : ''}" style="--c:var(--acc)" data-sky="${k}">${n}</button>`).join('')}</div><label class="chk" style="gap:10px"><input type="checkbox" data-wx ${weatherOn() ? 'checked' : ''}>Показувати погоду за моїм місцем</label><p class="small muted" style="margin:6px 0 14px">Браузер спитає дозвіл на місце. Координати (округлені) йдуть лише в сервіс погоди Open-Meteo.</p><button data-a="close">Готово</button>`;
+const skyMenu = () => `<h3>Небо на фоні</h3><p class="small muted">Фон змінюється за часом доби на вашому пристрої.</p><div class="chips" style="margin:10px 0 16px">${Object.entries(skyNames).map(([k, n]) => `<button class="chip ${skyMode() === k ? 'on' : ''}" style="--c:var(--acc)" data-skyset="${k}">${n}</button>`).join('')}</div><label class="chk" style="gap:10px"><input type="checkbox" data-wx ${weatherOn() ? 'checked' : ''}>Показувати погоду за моїм місцем</label><p class="small muted" style="margin:6px 0 14px">Браузер спитає дозвіл на місце. Координати (округлені) йдуть лише в сервіс погоди Open-Meteo.</p><button data-a="close">Готово</button>`;
 const themeBtn = () => `<button class="g theme-b" data-a="theme" title="${themeNow() === 'dark' ? 'Денна тема' : 'Нічна тема'}" aria-label="${themeNow() === 'dark' ? 'Денна тема' : 'Нічна тема'}">${themeNow() === 'dark' ? '☀' : '☾'}</button>`;
 
 // ---------- малюнки зубів ----------
@@ -671,6 +671,56 @@ function toothSVG(n, f = []) {
 }
 // розкриті вкладки в панелі зуба: за замовчуванням ті, де є позначки, і «Ураження»
 const isOpenG = (g, n) => S.openG && g in S.openG ? S.openG[g] : n > 0 || g === 'les' || g === 'need';
+
+// ---------- малюнок зубів (векторний файл Марін) ----------
+const ART = { W: 1474, H: 1067 };
+const ART_X = (() => { const up = { 18: 65, 17: 165, 16: 280, 15: 380, 14: 452, 13: 527, 12: 597, 11: 672, 21: 755, 22: 828, 23: 897, 24: 968, 25: 1043, 26: 1147, 27: 1266, 28: 1366 }, lo = { 48: 66, 47: 183, 46: 307, 45: 406, 44: 482, 43: 565, 42: 633, 41: 686, 31: 743, 32: 796, 33: 860, 34: 942, 35: 1022, 36: 1120, 37: 1253, 38: 1369 }; const out = {};
+  for (const m of [up, lo]) { const ks = Object.keys(m).map(Number).sort((a, b) => m[a] - m[b]); ks.forEach((k, i) => { const l = i ? (m[ks[i - 1]] + m[k]) / 2 : 8, r = i < ks.length - 1 ? (m[k] + m[ks[i + 1]]) / 2 : 1424; out[k] = [l, r - l]; }); }
+  out[11][1] = 716 - out[11][0]; out[21][1] = out[21][0] + out[21][1] - 716; out[21][0] = 716; out[41][1] = 716 - out[41][0]; out[31][1] = out[31][0] + out[31][1] - 716; out[31][0] = 716;
+  return out; })();
+const ART_Y = { up: { side: [28, 268], occ: [302, 108] }, lo: { occ: [584, 140], side: [708, 330] } };
+const artBox = (n, part) => { const [x, w] = ART_X[n], [y, h] = ART_Y[isUpper(n) ? 'up' : 'lo'][part]; return { x, y, w, h }; };
+const artBg = b => `background-image:url(teeth.svg);background-size:${(ART.W / b.w * 100).toFixed(3)}% auto;background-position:${(b.x / (ART.W - b.w) * 100).toFixed(3)}% ${(b.y / (ART.H - b.h) * 100).toFixed(3)}%;aspect-ratio:${b.w}/${b.h}`;
+function artSide(n, f = []) {
+  const b = artBox(n, 'side'), up = isUpper(n), has = k => f.includes(k), w = b.w, h = b.h, cx = w / 2;
+  // зони у координатах клітинки
+  const junc = up ? 160 : 140, apex = up ? 22 : 300, crown = up ? [150, 262] : [20, 160];
+  const ck = CROWNS.find(has);
+  let o = '';
+  if (ck || has('disc')) { const col = ck ? FK(ck)[2] : '#a1887f'; o += `<rect x="${w * .12}" y="${crown[0]}" width="${w * .76}" height="${crown[1] - crown[0]}" rx="${w * .2}" fill="${col}" fill-opacity="${ck === 'tcr' ? .18 : .32}" stroke="${col}" stroke-width="3" ${ck === 'tcr' ? 'stroke-dasharray="8 6"' : ''}/>`; }
+  if (has('ven')) o += `<path d="M${w * .18} ${crown[up ? 1 : 0] + (up ? -8 : 8)} Q${cx} ${up ? crown[1] + 4 : crown[0] - 4} ${w * .82} ${crown[up ? 1 : 0] + (up ? -8 : 8)}" stroke="#5b7cfa" stroke-width="6" fill="none" stroke-linecap="round"/>`;
+  const cv = has('endo') ? ['#ec4899', 1, ''] : has('cpart') ? ['#f472b6', .5, ''] : has('c0') ? ['#94a3b8', 1, 'stroke-dasharray="6 6"'] : null;
+  if (cv) o += `<path d="M${cx} ${junc} L${cx} ${junc + (apex - junc) * cv[1]}" stroke="${cv[0]}" stroke-width="5" stroke-linecap="round" ${cv[2]}/>`;
+  if (has('post')) o += `<path d="M${cx} ${junc + (up ? 10 : -10)} L${cx} ${junc + (apex - junc) * .4}" stroke="#475569" stroke-width="8" stroke-linecap="round"/>`;
+  const ap = has('ap3') ? 22 : has('ap2') ? 16 : has('ap1') ? 10 : 0;
+  if (ap) o += `<circle cx="${cx}" cy="${apex}" r="${ap}" fill="rgba(220,38,38,.25)" stroke="#dc2626" stroke-width="2.5"/>`;
+  if (has('pulp')) o += `<ellipse cx="${cx}" cy="${(crown[0] + crown[1]) / 2 + (up ? -10 : 10)}" rx="${w * .1}" ry="18" fill="#e11d48" fill-opacity=".75"/>`;
+  if (has('car')) o += `<circle cx="${cx}" cy="${(crown[0] + crown[1]) / 2 + (up ? 20 : -20)}" r="10" fill="#e59a00" stroke="#fff" stroke-width="2"/>`;
+  if (has('cerv')) o += `<circle cx="${w * .28}" cy="${junc + (up ? 10 : -10)}" r="8" fill="#d4580a" stroke="#fff" stroke-width="2"/>`;
+  if (has('cfil')) o += `<rect x="${cx - 12}" y="${junc + (up ? 2 : -18)}" width="24" height="14" rx="4" fill="#60a5fa"/>`;
+  if (has('wedge')) o += `<path d="M${w * .86} ${junc - 12} L${w * .7} ${junc} L${w * .86} ${junc + 12}Z" fill="#0891b2"/>`;
+  if (has('calc') || has('calc2')) o += `<path d="M${w * .16} ${junc} L${w * .84} ${junc}" stroke="#8d6e3f" stroke-width="${has('calc2') ? 12 : 7}" stroke-linecap="round"/>`;
+  if (has('imp')) { const y0 = junc, y1 = apex + (up ? 30 : -30); o += `<path d="M${cx - 16} ${y0} L${cx + 16} ${y0} L${cx + 9} ${y1} L${cx - 9} ${y1}Z" fill="#bfe6e1" stroke="#0e8f87" stroke-width="3"/>${[.2, .4, .6, .8].map(t => { const y = y0 + (y1 - y0) * t; return `<path d="M${cx - 17} ${y} L${cx + 17} ${y + (up ? 8 : -8)}" stroke="#0e8f87" stroke-width="3"/>`; }).join('')}`; }
+  if (has('abut') || has('heal')) o += `<rect x="${cx - 14}" y="${junc + (up ? 0 : -26)}" width="28" height="26" rx="5" fill="${has('abut') ? '#0f766e' : '#5eead4'}"/>`;
+  if (has('miss')) o += `<path d="M${w * .15} 30 L${w * .85} ${h - 30} M${w * .85} 30 L${w * .15} ${h - 30}" stroke="#5d6168" stroke-width="5" stroke-linecap="round"/>`;
+  const cls = ['art'], st = [];
+  if (has('miss')) cls.push('a-miss'); else if (has('imp')) cls.push(up ? 'a-noroot-up' : 'a-noroot-lo'); else if (has('root')) cls.push(up ? 'a-nocrown-up' : 'a-nocrown-lo');
+  if (has('ret')) cls.push('a-ret'); if (has('milk')) cls.push('a-milk');
+  return `<span class="art-c side"><span class="${cls.join(' ')}" style="${artBg(b)}"></span><svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${o}</svg></span>`;
+}
+function artOcc(n, surf = {}, f = []) {
+  const b = artBox(n, 'occ'), w = b.w, h = b.h, has = k => f.includes(k), cx = w / 2, cy = h / 2, rx = w * .4, ry = Math.min(h * .4, w * .42), id = 'ao' + n;
+  const P = { t: `${cx},${cy} 0,0 ${w},0`, r: `${cx},${cy} ${w},0 ${w},${h}`, b: `${cx},${cy} ${w},${h} 0,${h}`, l: `${cx},${cy} 0,${h} 0,0` };
+  let o = `<defs><clipPath id="${id}"><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/></clipPath></defs><g clip-path="url(#${id})">`;
+  for (const p of ['t', 'r', 'b', 'l']) { const c = SURF_COL[surf[surfAt(n, p)]]; if (c) o += `<polygon points="${P[p]}" fill="${c}" fill-opacity=".72"/>`; }
+  const co = SURF_COL[surf.O]; if (co) o += `<ellipse cx="${cx}" cy="${cy}" rx="${rx * .45}" ry="${ry * .45}" fill="${co}" fill-opacity=".8"/>`;
+  o += '</g>';
+  if (CROWNS.some(has)) o += `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="#8b5cf6" stroke-width="4"/>`;
+  if (has('fis')) o += `<circle cx="${cx - 8}" cy="${cy}" r="4" fill="#a67c00"/><circle cx="${cx + 8}" cy="${cy}" r="4" fill="#a67c00"/>`;
+  if (has('miss')) o += `<path d="M${w * .25} ${h * .2} L${w * .75} ${h * .8} M${w * .75} ${h * .2} L${w * .25} ${h * .8}" stroke="#5d6168" stroke-width="4" stroke-linecap="round"/>`;
+  return `<span class="art-c occ"><span class="art ${has('miss') || has('root') ? 'a-miss' : ''} ${has('milk') ? 'a-milk' : ''}" style="${artBg(b)}"></span><svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${o}</svg></span>`;
+}
+const chartStyle = () => localStorage.getItem('chartStyle') || 'art';
 const DRAWN = ['car', ...CROWNS, 'endo', 'cpart', 'c0', 'ap1', 'ap2', 'ap3', 'post', 'pulp', 'cfil', 'inlay', 'abut', 'heal', 'imp', 'miss', 'ven', 'ret', 'root', 'milk', 'disc', 'cerv', 'wedge', 'fis', 'calc', 'calc2', 'ph', 'g0'];
 const ico = b => `<svg class="lsym" viewBox="0 0 20 20" aria-hidden="true">${b}</svg>`;
 const LEGSYM = [
@@ -687,7 +737,7 @@ const QNAME = { 1: 'Верхня щелепа, праворуч', 2: 'Верхн
 function toothCard(p, s, t) {
   if (!t) return `<aside class="tpanel tcard empty"><h3>Карточка зуба</h3><p class="muted" style="margin:0">Натисніть на зуб на схемі, щоб відкрити його карточку: стан зуба, лікування та історію змін.</p></aside>`;
   const x = normTooth(t), tab = S.ttab || 'state', nNeed = S.draft.need.length, hist = (x.hist || []).slice().reverse();
-  const head = `<div class="tc-head"><div class="tc-pic">${toothSVG(s, S.draft.find)}${occlSVG(s, S.draft.surf, S.draft.find)}</div>
+  const head = `<div class="tc-head"><div class="tc-pic">${chartStyle() === 'art' ? (isUpper(s) ? artSide(s, S.draft.find) + artOcc(s, S.draft.surf, S.draft.find) : artOcc(s, S.draft.surf, S.draft.find) + artSide(s, S.draft.find)) : toothSVG(s, S.draft.find) + occlSVG(s, S.draft.surf, S.draft.find)}</div>
 <div class="tc-t"><h3>Зуб ${s}</h3><div class="small muted">${QNAME[Math.floor(s / 10)] || ''}</div>${S.draft.find.length ? `<div class="acc-dots" style="margin-top:6px">${S.draft.find.map(k => FK(k) ? `<i style="background:${FK(k)[2]}" title="${FK(k)[1]}"></i>` : '').join('')}</div>` : '<div class="small muted" style="margin-top:4px">Позначок немає</div>'}</div>
 <div class="tc-btns"><button class="g ico" data-a="tfull" title="${S.tfull ? 'Згорнути' : 'Розгорнути на весь екран'}" aria-label="${S.tfull ? 'Згорнути' : 'Розгорнути'}">${S.tfull ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>' : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>'}</button><button class="g ico" data-a="tclose" title="Закрити" aria-label="Закрити карточку">✕</button></div></div>
 <div class="tc-tabs"><button class="${tab === 'state' ? 'on' : ''}" data-ttab="state">Стан зуба</button><button class="${tab === 'tx' ? 'on' : ''}" data-ttab="tx">Лікування${nNeed ? ` <span class="acc-n">${nNeed}</span>` : ''}</button></div>`;
@@ -705,8 +755,9 @@ function tChart(p) {
     const sv = Object.values(x.surf || {});
     const other = f.filter(k => FK(k) && !DRAWN.includes(k) && !(k === 'fil' && sv.includes('fil')));
     const segs = `<span class="segs">${other.map(k => `<i style="background:${FK(k)[2]}"></i>`).join('')}</span>`;
-    const parts = [toothSVG(n, f), occlSVG(n, x.surf, f), `<b>${n}</b>`, segs];
-    return `<button class="tooth ${up ? 'up' : 'lo'} ${S.sel == n ? 'sel' : ''}" data-tooth="${n}" title="${n}${f.length ? ': ' + f.map(k => FK(k)[1]).join(', ') : ''}${nd ? ' · зробити: ' + x.need.join(', ') : ''}">${(up ? parts : parts.reverse()).join('')}${nd ? `<span class="need">${nd}</span>` : ''}</button>`; };
+    const art = chartStyle() === 'art';
+    const parts = art ? [artSide(n, f), artOcc(n, x.surf, f), `<b>${n}</b>`, segs] : [toothSVG(n, f), occlSVG(n, x.surf, f), `<b>${n}</b>`, segs];
+    return `<button class="tooth ${up ? 'up' : 'lo'} ${S.sel == n ? 'sel' : ''} ${art ? 'is-art' : ''}" ${art ? `style="flex:${ART_X[n][1]} 1 0"` : ''} data-tooth="${n}" title="${n}${f.length ? ': ' + f.map(k => FK(k)[1]).join(', ') : ''}${nd ? ' · зробити: ' + x.need.join(', ') : ''}">${(up ? parts : parts.reverse()).join('')}${nd ? `<span class="need">${nd}</span>` : ''}</button>`; };
   const w8 = n => !!(p.wisdom === true || (p.w8 || {})[n]);
   const any8 = [18, 28, 38, 48].some(w8);
   const half = list => list.map(n => n % 10 !== 8 ? tooth(n) : w8(n) ? tooth(n) : any8 ? '<div></div>' : '').join('');
@@ -714,10 +765,10 @@ function tChart(p) {
   const cnt = list => list.filter(n => n % 10 !== 8 || w8(n)).length;
   const n8 = any8 ? 8 : 7;
   return `<div class="chart-wrap"><div class="chart">
-<div class="chart-h"><h3>Зубна формула</h3><span class="muted small">${cnt(UPPER) + cnt(LOWER)} зубів</span></div>
+<div class="chart-h"><h3>Зубна формула</h3><span class="muted small">${cnt(UPPER) + cnt(LOWER)} зубів</span><span class="sp"></span><div class="seg" role="group" aria-label="Вигляд формули"><button class="${chartStyle() === 'art' ? 'on' : ''}" data-cstyle="art">Малюнок</button><button class="${chartStyle() === 'schema' ? 'on' : ''}" data-cstyle="schema">Схема</button></div></div>
 <div class="jaw-lbl">Верхня щелепа</div>
-<div class="jaw" style="--n:${n8}">${row(UPPER)}</div>
-<div class="jaw lo" style="--n:${n8}">${row(LOWER)}</div>
+<div class="jaw ${chartStyle() === 'art' ? 'art-jaw' : ''}" style="--n:${n8}">${row(UPPER)}</div>
+<div class="jaw lo ${chartStyle() === 'art' ? 'art-jaw' : ''}" style="--n:${n8}">${row(LOWER)}</div>
 <div class="jaw-lbl">Нижня щелепа</div>
 <div class="chart-foot">
 <div class="legend sym">${LEGSYM.map(([n, svg]) => `<span>${svg}${n}</span>`).join('')}</div>
@@ -832,10 +883,11 @@ app.addEventListener('submit', async e => {
 });
 
 app.addEventListener('click', async e => {
-  const b = e.target.closest('[data-a],[data-tab],[data-open],[data-tooth],[data-addt],[data-rec],[data-rm],[data-addp],[data-pv],[data-fdel],[data-ct],[data-3d],[data-view],[data-surf],[data-grp],[data-dchip],[data-ttab],[data-sky],#mb'); if (!b) return;
+  const b = e.target.closest('[data-a],[data-tab],[data-open],[data-tooth],[data-addt],[data-rec],[data-rm],[data-addp],[data-pv],[data-fdel],[data-ct],[data-3d],[data-view],[data-surf],[data-grp],[data-dchip],[data-ttab],[data-skyset],[data-cstyle],#mb'); if (!b) return;
   const d = b.dataset, p = P();
   if (d.a === 'skymenu') return go({ modal: skyMenu() });
-  if (d.sky) { setSky(d.sky); return go({ modal: skyMenu() }); }
+  if (d.skyset) { setSky(d.skyset); return go({ modal: skyMenu() }); }
+  if (d.cstyle) { localStorage.setItem('chartStyle', d.cstyle); return go({}); }
   if (d.ttab) return go({ ttab: d.ttab });
   if (d.a === 'tfull') return go({ tfull: !S.tfull });
   if (d.a === 'tclose') { if (S.dirty) toast(`Зміни для зуба ${S.sel} не збережено`); return go({ sel: null, tfull: false, dirty: false }); }
