@@ -181,15 +181,19 @@ const fdate = t => new Date(t).toLocaleString('uk-UA', { day: '2-digit', month: 
 function tFiles(p) {
   const files = p.files || [];
   queueMicrotask(() => loadUrls(p));
-  return `<p class="muted" style="margin-top:16px">Натисніть на розділ або перетягніть на нього файли. Один файл до ${MAX_MB} МБ.</p>
-<div class="ftypes">${FCATS.map(c => { const n = files.filter(f => f.cat === c.k).length; return `<label class="ft" data-drop="${c.k}"><b>${c.n}</b><span class="small muted">${c.h}</span><span class="small muted">${c.fmt}</span><span class="small" style="margin-top:auto">${n ? `<span class="tag ok">файлів: ${n}</span>` : '<span class="tag">немає</span>'} <span class="acc">+ Завантажити</span></span><input type="file" multiple ${c.acc ? `accept="${c.acc}"` : ''} data-up="${c.k}" hidden></label>`; }).join('')}</div>
-${S.uploading ? `<div class="note">Завантажується: ${esc(S.uploading)}…</div>` : ''}
-${FCATS.filter(c => files.some(f => f.cat === c.k)).map(c => `<div class="sec"><h3>${c.n}</h3><div class="flist">${files.filter(f => f.cat === c.k).map(f => `<div class="frow">
+  const fileRow = f => `<div class="frow">
 <a class="thumb" ${urls[f.path] ? `href="${urls[f.path]}" target="_blank" rel="noopener"` : ''}>${isImg(f) && urls[f.path] ? `<img src="${urls[f.path]}" alt="">` : esc(f.name.split('.').pop().toUpperCase().slice(0, 4))}</a>
-<div style="flex:1"><b>${esc(f.name)}</b><div class="small muted">${mb(f.size)} · ${fdate(f.at)}${f.by ? ' · ' + esc(f.by) : ''}</div>
-<input class="fnote" data-fnote="${esc(f.path)}" value="${esc(f.note || '')}" placeholder="Коментар, напр. «верхня щелепа» або «до лікування»"></div>
-<div class="row" style="gap:4px">${urls[f.path] ? `<a class="btn g" href="${urls[f.path]}" target="_blank" rel="noopener" download="${esc(f.name)}">Відкрити</a>` : ''}<button class="g d" data-fdel="${esc(f.path)}">Видалити</button></div></div>`).join('')}</div></div>`).join('')}
-<div class="note">Перегляд КТ і сканів у 3D, розбір записів руху щелепи будуть пізніше. Великі КТ (понад ${MAX_MB} МБ) теж пізніше: для них потрібне окреме сховище.</div>`;
+<div class="fmain"><div class="fname">${esc(f.name)}</div><div class="small muted">${mb(f.size)} · ${fdate(f.at)}${f.by ? ' · ' + esc(f.by) : ''}</div>
+<input class="fnote" data-fnote="${esc(f.path)}" value="${esc(f.note || '')}" placeholder="Коментар"></div>
+<div class="factions">${urls[f.path] ? `<a class="btn g" href="${urls[f.path]}" target="_blank" rel="noopener" download="${esc(f.name)}">Відкрити</a>` : ''}<button class="g d" data-fdel="${esc(f.path)}">Видалити</button></div></div>`;
+  return `<div class="fhead"><p class="muted">Завантажуйте файли в потрібний розділ: натисніть кнопку або перетягніть файли на картку. Один файл до ${MAX_MB} МБ.</p>
+${S.uploading ? `<div class="tag ok">Завантажується: ${esc(S.uploading)}…</div>` : ''}</div>
+<div class="fcats">${FCATS.map(c => { const list = files.filter(f => f.cat === c.k); return `<section class="fcat" data-drop="${c.k}">
+<div class="fcat-h"><h3>${c.n}</h3>${list.length ? `<span class="tag ok">${list.length}</span>` : ''}</div>
+<p class="muted fdesc">${c.h}</p><p class="small muted fmt">${c.fmt}</p>
+<label class="fdrop"><input type="file" multiple ${c.acc ? `accept="${c.acc}"` : ''} data-up="${c.k}" hidden><span>+ Завантажити</span><span class="small muted">або перетягніть сюди</span></label>
+${list.length ? `<div class="flist">${list.map(fileRow).join('')}</div>` : ''}</section>`; }).join('')}</div>
+<div class="note" style="margin-top:28px">Перегляд КТ і сканів у 3D, розбір записів руху щелепи будуть пізніше. Великі КТ (понад ${MAX_MB} МБ) теж пізніше: для них потрібне окреме сховище.</div>`;
 }
 
 async function loadUrls(p) {
