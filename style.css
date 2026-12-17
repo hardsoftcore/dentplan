@@ -154,3 +154,5 @@ a.btn:hover{background:var(--soft)}
 .vw-msg{color:var(--mute);padding:20px;text-align:center}
 .vw-hint{padding:10px 20px;border-top:1px solid var(--line);background:var(--bg)}
 @media(max-width:800px){.vw-body{grid-template-columns:1fr}.vw-side{display:none}.vw.side-open .vw-side{display:flex;position:absolute;top:57px;left:0;right:0;bottom:0;z-index:2;background:var(--bg);border:0}.vw-tgl{display:inline-flex}.vw-crumbs{display:none}.vw-top .g{white-space:nowrap}}
+.procs{display:flex;flex-wrap:wrap;gap:8px}.procs .pill{height:34px;font-size:14px}
+.tooth{position:relative}.tooth .need{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:9px;background:var(--acc);color:#fff;font:600 11px/18px Inter,sans-serif;padding:0 5px}
