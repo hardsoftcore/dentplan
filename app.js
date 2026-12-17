@@ -28,7 +28,7 @@ const LOWER = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
 const ADULT_TEETH = [...UPPER, ...LOWER];
 const mkTeeth = (o = {}) => { const t = {}; for (const n of ADULT_TEETH) t[n] = { s: 'ok', n: '' }; return Object.assign(t, o); };
 
-const blankPatient = () => ({ name: 'Новий пацієнт', by: '', sex: 'Ж', phone: '', email: '', addr: '', complaint: '', hist: '', meds: '', allergy: '', chronic: '', habits: '', preg: false, smoke: false, cons1: false, cons2: false, cons3: false, doctor: '', status: 'Новий', next: '—', teeth: mkTeeth(), plans: [[], [], []], months: [12, 12, 12], visits: [10, 10, 10], rec: 1, chosen: null });
+const blankPatient = () => ({ name: 'Новий пацієнт', by: '', sex: 'Ж', phone: '', email: '', addr: '', complaint: '', hist: '', meds: '', allergy: '', chronic: '', habits: '', preg: false, smoke: false, cons1: false, cons2: false, cons3: false, doctor: '', status: 'Новий', next: '—', wisdom: false, teeth: mkTeeth(), plans: [[], [], []], months: [12, 12, 12], visits: [10, 10, 10], rec: 1, chosen: null });
 
 // Выдуманные данные только для демо-режима.
 const DEMO = [
@@ -168,11 +168,14 @@ function tFiles() {
 function tChart(p) {
   const s = S.sel, t = s && p.teeth[s];
   const tooth = n => { const x = p.teeth[n]; return `<button class="tooth ${S.sel == n ? 'sel' : ''} ${n === 11 || n === 41 ? 'ml' : ''}" data-tooth="${n}" title="${n}: ${STAT[x.s][0]}"><b>${n}</b><span class="dot" style="background:${STAT[x.s][1]}"></span></button>`; };
-  return `<div class="split" style="margin-top:16px"><div class="sec" style="margin:0"><div class="row" style="justify-content:space-between"><h3>Зубна формула: 32 зуби, нумерація FDI</h3><span class="small muted">Пацієнт дивиться на нас: праворуч його ліва сторона</span></div>
-<div class="small muted" style="margin:6px 0">Верхня щелепа, 16 зубів</div><div class="jaw">${UPPER.map(tooth).join('')}</div>
-<div style="height:10px"></div><div class="jaw lo">${LOWER.map(tooth).join('')}</div><div class="small muted" style="margin-top:6px">Нижня щелепа, 16 зубів</div>
+  const W = n => p.wisdom || n % 10 !== 8;
+  const up = UPPER.filter(W), lo = LOWER.filter(W), cols = `style="grid-template-columns:repeat(${up.length},minmax(0,1fr))"`;
+  return `<div class="split" style="margin-top:16px"><div class="sec" style="margin:0"><div class="row" style="justify-content:space-between"><h3>Зубна формула: ${up.length + lo.length} зубів, нумерація FDI</h3><span class="small muted">Пацієнт дивиться на нас: праворуч його ліва сторона</span></div>
+<label class="chk" style="margin:8px 0"><input type="checkbox" id="wz" ${p.wisdom ? 'checked' : ''}>Показати зуби мудрості (18, 28, 38, 48)</label>
+<div class="small muted" style="margin:6px 0">Верхня щелепа, ${up.length} зубів</div><div class="jaw" ${cols}>${up.map(tooth).join('')}</div>
+<div style="height:10px"></div><div class="jaw lo" ${cols}>${lo.map(tooth).join('')}</div><div class="small muted" style="margin-top:6px">Нижня щелепа, ${lo.length} зубів</div>
 <div class="legend">${Object.values(STAT).map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('')}</div>
-<p class="small muted" style="margin:10px 0 0">Номер зуба = квадрант (1–4) + позиція (1–8). Наприклад, 38 це нижній лівий зуб мудрості, а не 38-й зуб.</p></div>
+<p class="small muted" style="margin:10px 0 0">Номер зуба = квадрант (1–4) + позиція (1–8). Зуби мудрості (вісімки) приховані, увімкніть, якщо вони є.</p></div>
 <div class="sec" style="margin:0">${t ? `<h3>Зуб ${s}</h3><label style="margin-top:10px" for="ts">Стан</label><select id="ts">${Object.entries(STAT).map(([k, [n]]) => `<option value="${k}" ${t.s === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
 <label for="tn" style="margin-top:10px">Нотатка лікаря</label><textarea id="tn">${esc(t.n)}</textarea>
 <label style="margin-top:10px">Додати в план</label><div style="display:grid;gap:6px">${VN.map((v, i) => `<button data-addt="${i}">+ в «${v}»</button>`).join('')}</div>` : '<h3>Оберіть зуб</h3><p class="muted">Натисніть на зуб, щоб вказати стан і додати лікування в план.</p>'}</div></div>`;
@@ -298,6 +301,7 @@ app.addEventListener('input', e => {
   if (t.id === 'q') { S.q = t.value; const pos = t.selectionStart; render(); const q = $('#q'); q.focus(); q.setSelectionRange(pos, pos); return; }
   if (!p) return;
   if (t.dataset.f) { p[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? +t.value : t.value; return persist(p); }
+  if (t.id === 'wz') { p.wisdom = t.checked; if (!p.wisdom && S.sel % 10 === 8) S.sel = null; persist(p); return go({}); }
   if (t.id === 'ts') { p.teeth[S.sel].s = t.value; persist(p); return go({}); }
   if (t.id === 'tn') { p.teeth[S.sel].n = t.value; return persist(p); }
   if (t.dataset.mo) { p.months[+t.dataset.mo] = +t.value; return persist(p); }
