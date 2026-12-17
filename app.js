@@ -60,13 +60,16 @@ async function loadSession() {
 async function onSession(session) {
   S.user = session?.user || null; S.role = null; S.pts = []; S.loading = !!S.user; render();
   if (!S.user) return;
-  const { data: prof, error } = await sb.from('profiles').select('role').eq('id', S.user.id).maybeSingle();
+  let { data: prof, error } = await sb.from('profiles').select('role,info').eq('id', S.user.id).maybeSingle();
+  if (error) { S.noInfo = true; ({ data: prof, error } = await sb.from('profiles').select('role').eq('id', S.user.id).maybeSingle()); }
   if (error || !prof) {
     S.loading = false; S.role = 'err';
     S.err = error ? error.message : 'Профіль не знайдено';
     return render();
   }
   S.role = prof.role === 'doctor' ? 'dr' : 'pt';
+  S.me = { full_name: S.user.user_metadata?.full_name || '', ...(prof.info || {}) };
+  if (S.me.photo) ensureUrls([{ path: S.me.photo, bucket: 'doctor-photos' }]).then(() => render());
   await loadPatients();
 }
 
@@ -126,8 +129,12 @@ ${S.sent ? `<div class="note" style="margin:0">Ми надіслали поси�
 }
 
 function top() {
-  const who = S.demo ? (S.role === 'dr' ? 'Демо: лікар' : 'Демо: пацієнт') : `${S.role === 'dr' ? 'Лікар' : 'Пацієнт'}: ${esc(S.user?.email)}`;
-  return `${S.demo ? '<div class="demo">Демо-режим: дані вигадані й не зберігаються</div>' : ''}<div class="bar"><div class="logo"><i></i>Dentplan</div><span class="sp"></span><span class="small muted">${who}</span><button class="g" data-a="logout">Вийти</button></div>`;
+  const me = S.me || {};
+  const name = S.demo ? (S.role === 'dr' ? 'Демо: лікар' : 'Демо: пацієнт') : (S.role === 'dr' ? (me.full_name || S.user?.email) : S.user?.email);
+  const ph = me.photo && urls[me.photo];
+  const ini = esc((me.full_name || name || '?').split(/[\s@]/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase());
+  const who = S.role === 'dr' ? `<button class="g me" data-a="profile"><span class="av xs">${ph ? `<img src="${ph}" alt="">` : ini}</span><span class="me-t"><b>${esc(name)}</b><span class="small muted">${esc(me.spec || 'Лікар')}</span></span></button>` : `<span class="small muted">${esc(name)}</span>`;
+  return `${S.demo ? '<div class="demo">Демо-режим: дані вигадані й не зберігаються</div>' : ''}<div class="bar"><button class="g logo" data-a="home"><i></i>Dentplan</button><span class="sp"></span>${who}<button class="g" data-a="logout">Вийти</button></div>`;
 }
 
 const initials = p => esc(p.name.split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join(''));
@@ -148,6 +155,43 @@ ${S.loading ? '<p class="muted">Завантаження…</p>' : r.length ? `<
 <div class="pc-top">${avatar(p)}<div class="pc-name"><b>${esc(p.name)}</b><span class="small muted">${[p.by ? age(p.by) + ' р.' : '', p.phone].filter(Boolean).map(esc).join(' · ')}</span></div></div>
 <div class="pc-meta"><div><span class="small muted">Наступний візит</span><div>${esc(p.next || '—')}</div></div><span class="tag ${p.chosen != null ? 'ok' : ''}">${p.chosen != null ? 'Обрано «' + VN[p.chosen] + '»' : esc(p.status)}</span></div>
 ${p.allergy ? `<div class="pc-warn">⚠ Алергія: ${esc(p.allergy)}</div>` : ''}</button>`).join('')}</div>` : `<div class="empty"><h3>${S.q ? 'Нічого не знайдено' : 'Пацієнтів поки немає'}</h3><p class="muted">${S.q ? 'Спробуйте інше ім\'я або телефон.' : 'Натисніть «Новий пацієнт», щоб створити першу картку.'}</p></div>`}</div>`;
+}
+
+const ME_FIELDS = [['full_name', 'ПІБ', 'text', ''], ['spec', 'Спеціалізація', 'text', 'Ортодонт, стоматолог-терапевт…'], ['clinic', 'Клініка', 'text', 'Назва клініки'], ['address', 'Адреса клініки', 'text', 'Місто, вулиця'], ['phone', 'Телефон', 'tel', '+380 …'], ['license', 'Ліцензія / диплом', 'text', 'Номер, рік'], ['exp', 'Досвід, років', 'number', ''], ['hours', 'Години прийому', 'text', 'Пн–Пт 9:00–18:00']];
+let meTimer;
+function saveMe(now) {
+  if (S.demo || !sb) return;
+  clearTimeout(meTimer);
+  meTimer = setTimeout(async () => {
+    if (S.noInfo) return toast('Профіль ще не підключено: запустіть 005_doctor_profile.sql у Supabase');
+    const { error } = await sb.from('profiles').update({ info: S.me }).eq('id', S.user.id);
+    if (error) toast('Не збереглося: ' + error.message);
+  }, now ? 0 : 600);
+}
+async function uploadMePhoto(file) {
+  if (!file) return;
+  if (file.size > 5 * 1048576) return toast('Фото більше 5 МБ');
+  const path = `${S.demo ? 'demo' : S.user.id}/${Date.now()}-${file.name.replace(/[^\w.\-]+/g, '_')}`;
+  if (S.demo) urls[path] = URL.createObjectURL(file);
+  else {
+    const { error } = await sb.storage.from('doctor-photos').upload(path, file, { contentType: file.type || undefined });
+    if (error) return toast('Не вдалося завантажити фото: ' + error.message);
+    if (S.me.photo) sb.storage.from('doctor-photos').remove([S.me.photo]);
+    await ensureUrls([{ path, bucket: 'doctor-photos' }]);
+  }
+  S.me.photo = path; saveMe(true); go({});
+}
+function vProfile() {
+  const me = S.me || {}; const ph = me.photo && urls[me.photo];
+  const ini = esc((me.full_name || '?').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase());
+  return top() + `<div class="wrap prof"><button class="g" data-a="back">← Пацієнти</button>
+<div class="prof-h"><label class="prof-ph" title="Змінити фото"><input type="file" accept="image/*" id="mephoto" hidden>${ph ? `<img src="${ph}" alt="">` : `<span>${ini}</span>`}<em>Змінити фото</em></label>
+<div><h1>${esc(me.full_name || 'Мій профіль')}</h1><p class="muted" style="margin:6px 0 0">${esc([me.spec, me.clinic].filter(Boolean).join(' · ') || 'Заповніть профіль, його побачать ваші пацієнти')}</p>${ph ? '<button class="g d small" data-a="mephoto-del" style="margin-top:6px;padding-left:0">Видалити фото</button>' : ''}</div></div>
+${S.noInfo ? '<div class="note">Щоб зберігати профіль, запустіть у Supabase файл 005_doctor_profile.sql.</div>' : ''}
+<div class="sec"><h3>Про мене</h3><div class="grid">${ME_FIELDS.map(([k, l, t, ph2]) => `<div><label for="me_${k}">${l}</label><input id="me_${k}" data-me="${k}" type="${t}" value="${esc(me[k] || '')}" placeholder="${ph2}"></div>`).join('')}
+<div><label>Email для входу</label><input value="${esc(S.demo ? 'demo@example.com' : S.user?.email)}" disabled></div></div>
+<div style="margin-top:16px"><label for="me_bio">Коротко про себе</label><textarea id="me_bio" data-me="bio" placeholder="Освіта, підхід до лікування, чим займаєтесь">${esc(me.bio || '')}</textarea></div></div>
+<p class="small muted" style="margin-top:14px">Зміни зберігаються автоматично.</p></div>`;
 }
 
 function vPatient() {
@@ -270,7 +314,7 @@ async function ensureUrls(list) {
   if (S.demo) return;
   const need = list.filter(f => !urls[f.path]).map(f => f.path);
   if (!need.length) return;
-  const { data } = await sb.storage.from(BUCKET).createSignedUrls(need, 3600);
+  const { data } = await sb.storage.from(list[0].bucket || BUCKET).createSignedUrls(need, 3600);
   for (const d of data || []) if (d.signedUrl) urls[d.path] = d.signedUrl;
 }
 
@@ -508,7 +552,7 @@ function render() {
   else if (S.role === 'err') a.innerHTML = top() + `<div class="center"><div><h2>Не вдалося завантажити профіль</h2><p class="muted">${esc(S.err)}</p></div></div>`;
   else if (S.role === 'pt') a.innerHTML = vPatientHome();
   else if (!S.role) a.innerHTML = '<div class="center"><p class="muted">Завантаження…</p></div>';
-  else a.innerHTML = S.view === 'list' ? vList() : vPatient();
+  else a.innerHTML = S.view === 'profile' ? vProfile() : S.view === 'list' ? vList() : vPatient();
   if (S.modal) a.insertAdjacentHTML('beforeend', `<div class="mod" id="mb"><div>${S.modal}</div></div>`);
 }
 function go(o) { Object.assign(S, o); render(); }
@@ -569,12 +613,15 @@ app.addEventListener('click', async e => {
     case 'resend': return go({ sent: null });
     case 'mode-signup': return go({ mode: 'signup' });
     case 'mode-login': return go({ mode: 'login' });
-    case 'demo-dr': return go({ demo: true, role: 'dr', view: 'list', pts: structuredClone(DEMO), loading: false });
+    case 'demo-dr': return go({ me: { full_name: 'Демо Лікар', spec: 'Ортодонт' }, demo: true, role: 'dr', view: 'list', pts: structuredClone(DEMO), loading: false });
     case 'demo-pt': return go({ demo: true, role: 'pt', pts: structuredClone(DEMO), pid: 1, loading: false });
     case 'logout':
       if (S.demo) return go({ demo: false, role: null, pts: [], pid: null, view: 'list' });
       await sb.auth.signOut(); return go({ user: null, role: null, pts: [], pid: null, view: 'list', sent: null, busy: false });
     case 'back': return go({ view: 'list', pid: null });
+    case 'home': return S.role === 'dr' ? go({ view: 'list', pid: null }) : null;
+    case 'profile': return go({ view: 'profile', pid: null });
+    case 'mephoto-del': { if (!S.demo && S.me.photo) await sb.storage.from('doctor-photos').remove([S.me.photo]); delete S.me.photo; saveMe(true); return go({}); }
     case 'newp': { const id = await createPatient(); if (id != null) go({ pid: id, view: 'pt', tab: 'card' }); return; }
     case 'delp': return go({ modal: `<h3>Видалити пацієнта?</h3><p>${esc(p.name)}</p><p class="small muted">Картка, формула та плани видаляться без можливості відновлення.</p><div class="row"><button class="p" style="background:var(--warn);border-color:var(--warn)" data-a="delok">Видалити</button><button data-a="close">Скасувати</button></div>` });
     case 'delok': return deletePatient(p.id);
@@ -590,6 +637,7 @@ app.addEventListener('click', async e => {
 app.addEventListener('input', e => {
   const t = e.target, p = P();
   if (t.id === 'q') { S.q = t.value; const pos = t.selectionStart; render(); const q = $('#q'); q.focus(); q.setSelectionRange(pos, pos); return; }
+  if (t.dataset.me) { S.me[t.dataset.me] = t.type === 'number' ? (t.value ? +t.value : '') : t.value; return saveMe(); }
   if (!p) return;
   if (t.dataset.f) { p[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? +t.value : t.value; return persist(p); }
   if (t.dataset.fnote) { const f = p.files.find(x => x.path === t.dataset.fnote); if (f) { f.note = t.value; persist(p); } return; }
@@ -600,7 +648,7 @@ app.addEventListener('input', e => {
   if (t.dataset.mo) { p.months[+t.dataset.mo] = +t.value; return persist(p); }
   if (t.dataset.vi) { p.visits[+t.dataset.vi] = +t.value; return persist(p); }
 });
-app.addEventListener('change', e => { if (e.target.dataset.f === 'name') render(); if (e.target.dataset.f === 'sex') { const p = P(); if (p.sex !== 'Ж') { p.preg = false; persist(p); } render(); } if (e.target.dataset.up) uploadFiles(e.target.dataset.up, [...e.target.files]); });
+app.addEventListener('change', e => { if (e.target.id === 'mephoto') return uploadMePhoto(e.target.files[0]); if (e.target.dataset.f === 'name') render(); if (e.target.dataset.f === 'sex') { const p = P(); if (p.sex !== 'Ж') { p.preg = false; persist(p); } render(); } if (e.target.dataset.up) uploadFiles(e.target.dataset.up, [...e.target.files]); });
 app.addEventListener('dragover', e => { const z = e.target.closest('[data-drop]'); if (z) { e.preventDefault(); z.classList.add('drag'); } });
 app.addEventListener('dragleave', e => { e.target.closest?.('[data-drop]')?.classList.remove('drag'); });
 app.addEventListener('drop', e => { const z = e.target.closest('[data-drop]'); if (z) { e.preventDefault(); uploadFiles(z.dataset.drop, [...e.dataTransfer.files]); } });
