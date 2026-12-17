@@ -19,7 +19,21 @@ if (CONFIGURED) {
 // ---------- справочники ----------
 const STAT = { ok: ['Здоровий', 'light-dark(#e3e5e8,#2a3430)'], car: ['Карієс', '#e59a00'], fil: ['Пломба', '#3b82f6'], cr: ['Коронка', '#8b5cf6'], endo: ['Канали', '#ec4899'], miss: ['Немає зуба', '#0b0b10'], imp: ['Імплант', '#0e8f87'], tx: ['Потрібне лікування', '#d93b2b'] };
 const PRICE = [['Консультація, діагностика', 800], ['Професійна гігієна', 1500], ['Лікування карієсу', 2000], ['Лікування каналів', 4500], ['Видалення зуба', 1200], ['Імплант під ключ', 25000], ['Синус-ліфтинг', 15000], ['Коронка металокераміка', 6000], ['Коронка цирконій', 10000], ['Вініри E.max', 12000], ['Брекети метал, 1 щелепа', 25000], ['Брекети кераміка, 1 щелепа', 35000], ['Елайнери, курс', 90000], ['Ретейнер', 3000], ['Відбілювання', 6000]];
-const FIND = [['car', 'Карієс', '#e59a00'], ['fil', 'Пломба', '#3b82f6'], ['cr', 'Коронка', '#8b5cf6'], ['endo', 'Канали ліковані', '#ec4899'], ['miss', 'Немає зуба', '#0b0b10'], ['imp', 'Імплант', '#0e8f87'], ['tx', 'Потрібне лікування', '#d93b2b'], ['calc', 'Зубний камінь', '#8d6e3f'], ['rec', 'Рецесія', '#c2185b'], ['ven', 'Фасетка', '#5b7cfa'], ['crack', 'Тріщина / відлам', '#6d4c41'], ['wear', 'Стирання емалі', '#9e9d24'], ['mob', 'Рухомість зуба', '#ef6c00'], ['pock', 'Пародонтальна кишеня', '#ad1457'], ['ret', 'Ретенований зуб', '#455a64']];
+// [ключ, назва, колір, група, взаємовиключний набір]
+const FIND = [
+  ['milk', 'Молочний', '#f2b705', 'type'], ['miss', 'Відсутній зуб', '#0b0b10', 'type', 'st'], ['root', 'Корінь зуба', '#a16207', 'type', 'st'], ['ret', 'Ретенований зуб', '#455a64', 'type'],
+  ['disc', 'Змінений у кольорі', '#a1887f', 'les'], ['fis', 'Фісурна пігментація (початковий карієс)', '#c9a227', 'les'], ['car', 'Карієс', '#e59a00', 'les'], ['cerv', 'Пришийковий карієс', '#d4580a', 'les'], ['wedge', 'Клиновидний дефект', '#0891b2', 'les'], ['crack', 'Тріщина / відлам', '#6d4c41', 'les'], ['wear', 'Стирання емалі', '#9e9d24', 'les'], ['tx', 'Потрібне лікування', '#d93b2b', 'les'],
+  ['ph', 'Здоровий пародонт', '#22a06b', 'perio', 'pd'], ['p1', 'Пародонтит 1 ст.', '#f59e0b', 'perio', 'pd'], ['p2', 'Пародонтит 2 ст.', '#ea580c', 'perio', 'pd'], ['p3', 'Пародонтит 3 ст.', '#b91c1c', 'perio', 'pd'],
+  ['g0', 'Запалення відсутнє', '#86c5a4', 'perio', 'gi'], ['g1', 'Запалені ясна', '#f472b6', 'perio', 'gi'], ['g2', 'Значно запалені ясна', '#be185d', 'perio', 'gi'],
+  ['calc', 'Зубний камінь 1 ст.', '#8d6e3f', 'perio', 'ca'], ['calc2', 'Зубний камінь 2 ст.', '#5d4520', 'perio', 'ca'], ['rec', 'Рецесія ясен', '#c2185b', 'perio'], ['pock', 'Пародонтальна кишеня', '#ad1457', 'perio'], ['mob', 'Рухомість зуба', '#ef6c00', 'perio'],
+  ['pulp', 'Пульпіт', '#e11d48', 'endo'], ['c0', 'Канал не запломбований', '#94a3b8', 'endo', 'cn'], ['endo', 'Канал запломбований до верхівки', '#ec4899', 'endo', 'cn'], ['cpart', 'Канал частково запломбований', '#f9a8d4', 'endo', 'cn'],
+  ['ap1', 'Апікальний періодонтит до 3 мм', '#fca5a5', 'endo', 'ap'], ['ap2', 'Апікальний періодонтит 3–5 мм', '#f87171', 'endo', 'ap'], ['ap3', 'Апікальний періодонтит понад 5 мм', '#dc2626', 'endo', 'ap'],
+  ['fil', 'Пломба', '#3b82f6', 'rest'], ['cfil', 'Пришийкова пломба', '#60a5fa', 'rest'], ['ven', 'Вінір', '#5b7cfa', 'rest'], ['tcr', 'Тимчасова коронка', '#c4b5fd', 'rest', 'crn'],
+  ['cr', 'Коронка керамічна', '#8b5cf6', 'rest', 'crn'], ['crmc', 'Коронка металокерамічна', '#7c3aed', 'rest', 'crn'], ['crm', 'Коронка металева', '#64748b', 'rest', 'crn'], ['crz', 'Коронка цирконієва', '#a78bfa', 'rest', 'crn'],
+  ['post', 'Штифт', '#475569', 'rest'], ['inlay', 'Культьова вкладка', '#6b7280', 'rest'], ['abut', 'Абатмент', '#0f766e', 'rest'], ['heal', 'Формувач', '#5eead4', 'rest'], ['imp', 'Імплант', '#0e8f87', 'rest']];
+const FGROUPS = [['type', 'Тип зуба'], ['les', 'Ураження'], ['perio', 'Пародонт'], ['endo', 'Ендо'], ['rest', 'Конструкції']];
+const FSETS = { pd: ['Пародонт', { ph: 'здоровий', p1: '1 ст.', p2: '2 ст.', p3: '3 ст.' }], gi: ['Ясна', { g0: 'спокійні', g1: 'запалені', g2: 'значно запалені' }], ca: ['Зубний камінь', { calc: '1 ст.', calc2: '2 ст.' }], cn: ['Канал', { c0: 'не запломбований', cpart: 'частково', endo: 'до верхівки' }], ap: ['Апікальний періодонтит', { ap1: 'до 3 мм', ap2: '3–5 мм', ap3: 'понад 5 мм' }], crn: ['Коронка', { cr: 'керамічна', crmc: 'металокерамічна', crm: 'металева', crz: 'цирконієва', tcr: 'тимчасова' }] };
+const CROWNS = ['tcr', 'cr', 'crmc', 'crm', 'crz'];
 const FK = k => FIND.find(f => f[0] === k);
 // старі дані: s (один стан) + marks -> find (список)
 const normTooth = t => { if (!t.find) { t.find = [...(t.s && t.s !== 'ok' ? [t.s] : []), ...(t.marks || [])].filter((k, i, a) => FK(k) && a.indexOf(k) === i); } return t; };
@@ -491,10 +505,89 @@ async function deleteFile(path) {
   persist(p, true); go({ modal: null }); toast('Файл видалено');
 }
 
+// ---------- малюнки зубів ----------
+const SURF_COL = { car: '#e59a00', fil: '#3b82f6' };
+const SURF_NAME = { O: 'Жувальна / ріжучий край', M: 'Медіальна', D: 'Дистальна', V: 'Вестибулярна', L: 'Оральна' };
+const isUpper = n => Math.floor(n / 10) <= 2;
+const TW = { 1: 26, 2: 21, 3: 24, 4: 25, 5: 24, 6: 36, 7: 34, 8: 31 };
+// яка поверхня в якій частині (на екрані)
+const surfAt = (n, pos) => {
+  if (pos === 'c') return 'O';
+  const q = Math.floor(n / 10), up = q <= 2, leftHalf = q === 1 || q === 4;
+  if (pos === 't') return up ? 'V' : 'L';
+  if (pos === 'b') return up ? 'L' : 'V';
+  if (pos === 'r') return leftHalf ? 'M' : 'D';
+  return leftHalf ? 'D' : 'M';
+};
+// вигляд зверху (жувальна поверхня), поділений на 5 поверхонь
+function occlSVG(n, surf = {}, f = [], big = false) {
+  const t = n % 10, has = k => f.includes(k), sc = has('milk') ? .82 : 1;
+  const w = TW[t] * sc, h = ({ 1: 12, 2: 11, 3: 16, 4: 21, 5: 20, 6: 30, 7: 29, 8: 27 }[t]) * sc;
+  const x0 = 20 - w / 2, y0 = 20 - h / 2, rr = t <= 2 ? h / 2 : t === 3 ? h / 2.2 : t <= 5 ? h / 2.1 : 9 * sc;
+  const ix = t <= 3 ? w * .34 : w * .22, iy = t <= 3 ? h * .2 : h * .24;
+  const id = `oc${n}${big ? 'b' : ''}`;
+  const tri = { t: `20,20 ${x0 - 2},${y0 - 2} ${x0 + w + 2},${y0 - 2}`, r: `20,20 ${x0 + w + 2},${y0 - 2} ${x0 + w + 2},${y0 + h + 2}`, b: `20,20 ${x0 + w + 2},${y0 + h + 2} ${x0 - 2},${y0 + h + 2}`, l: `20,20 ${x0 - 2},${y0 + h + 2} ${x0 - 2},${y0 - 2}` };
+  const fill = pos => SURF_COL[surf[surfAt(n, pos)]] || '#fff';
+  const attr = pos => big ? `data-surf="${surfAt(n, pos)}" class="sf"` : '';
+  const ttl = pos => `<title>${SURF_NAME[surfAt(n, pos)]}</title>`;
+  const fis = t <= 3 ? '' : t <= 5 ? `<path class="fis" d="M${20 - ix} 20 Q20 ${20 + iy * .5} ${20 + ix} 20"/>` : `<path class="fis" d="M${20 - ix} ${20 - iy * .5} L20 20 L${20 + ix} ${20 - iy * .6} M20 20 L${20 + ix * .3} ${20 + iy}"/>`;
+  const miss = has('miss');
+  return `<svg class="occl ${big ? 'big' : ''} ${miss ? 'miss' : ''} ${has('root') ? 'rootonly' : ''}" viewBox="0 0 40 40" aria-hidden="${big ? 'false' : 'true'}"><defs><clipPath id="${id}"><rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="${rr}"/></clipPath></defs>
+<g clip-path="url(#${id})">${['t', 'r', 'b', 'l'].map(p => `<polygon points="${tri[p]}" fill="${fill(p)}" ${attr(p)}>${ttl(p)}</polygon>`).join('')}<rect x="${20 - ix}" y="${20 - iy}" width="${ix * 2}" height="${iy * 2}" rx="${Math.min(ix, iy)}" fill="${fill('c')}" ${attr('c')}>${ttl('c')}</rect>${fis}${has('fis') ? `<circle class="fdot" cx="${20 - ix * .4}" cy="20" r="1.3"/><circle class="fdot" cx="${20 + ix * .4}" cy="20" r="1.3"/>` : ''}</g>
+<rect class="ol ${CROWNS.some(has) ? 'cr' : ''}" x="${x0}" y="${y0}" width="${w}" height="${h}" rx="${rr}"/>${miss ? `<path class="x" d="M8 8L32 32M32 8L8 32"/>` : ''}</svg>`;
+}
+// вигляд збоку: коронка + корені (для верхніх дзеркально)
+function toothSVG(n, f = []) {
+  const t = n % 10, up = isUpper(n);
+  const has = k => f.includes(k);
+  const w = TW[t];
+  const ch = { 1: 30, 2: 28, 3: 32, 4: 26, 5: 25, 6: 24, 7: 23, 8: 22 }[t];
+  const rl = { 1: 46, 2: 42, 3: 54, 4: 44, 5: 44, 6: 40, 7: 38, 8: 32 }[t];
+  const nr = t <= 3 ? 1 : t <= 5 ? (up && t === 4 ? 2 : 1) : up ? 3 : 2;
+  const L = 20 - w / 2, Rr = 20 + w / 2, top = 40 - ch, cerv = 40;
+  let crown;
+  if (t <= 3) crown = `M${L + 1} ${cerv} C${L - 1.5} ${top + 14} ${L + 1} ${top + 2} 20 ${top} C${Rr - 1} ${top + 2} ${Rr + 1.5} ${top + 14} ${Rr - 1} ${cerv} Z`;
+  else { const k = t <= 5 ? 2 : t === 8 ? 3 : 4, seg = (w - 2) / k; let d = `M${L + 1.5} ${cerv} C${L - 1} ${cerv - 6} ${L - 1} ${top + 8} ${L + 1} ${top + 4}`; for (let i = 0; i < k; i++) { const xa = L + 1 + i * seg; d += ` Q${xa + seg / 2} ${top - 4} ${xa + seg} ${top + 4}`; } crown = d + ` C${Rr + 1} ${top + 8} ${Rr + 1} ${cerv - 6} ${Rr - 1.5} ${cerv} Z`; }
+  let roots = '';
+  if (has('imp')) roots = `<g class="imp-s"><path d="M15 ${cerv} L25 ${cerv} L23 ${cerv + rl} L17 ${cerv + rl} Z"/>${[8, 16, 24, 32, 40].filter(y => y < rl).map(y => `<line x1="14.5" y1="${cerv + y}" x2="25.5" y2="${cerv + y - 3}"/>`).join('')}</g>`;
+  else {
+    const span = w - 10;
+    for (let i = 0; i < nr; i++) {
+      const cx = nr === 1 ? 20 : L + 5 + span * i / (nr - 1), rw = nr === 1 ? Math.min(w * 0.6, 13) : 9, len = rl - (nr === 3 && i === 1 ? 6 : 0), tilt = nr === 1 ? 0 : (i - (nr - 1) / 2) * 3;
+      roots += `<path class="root" d="M${cx - rw / 2} ${cerv - 1} C${cx - rw / 2} ${cerv + len * .55} ${cx - 1.2 + tilt} ${cerv + len} ${cx + tilt} ${cerv + len} C${cx + 1.2 + tilt} ${cerv + len} ${cx + rw / 2} ${cerv + len * .55} ${cx + rw / 2} ${cerv - 1} Z"/>`;
+      const cv = has('endo') ? 'canal' : has('cpart') ? 'canal part' : has('c0') ? 'canal open' : '';
+      if (cv) roots += `<path class="${cv}" d="M${cx} ${cerv + 2} L${cx + tilt * (has('cpart') ? .5 : 1)} ${has('cpart') ? cerv + len * .5 : cerv + len - 3}"/>`;
+      if (has('ap1') || has('ap2') || has('ap3')) roots += `<circle class="apex" cx="${cx + tilt}" cy="${cerv + len + 1}" r="${has('ap3') ? 7 : has('ap2') ? 5 : 3.2}"/>`;
+      if (has('post') && i === 0) roots += `<path class="post" d="M${cx} ${cerv - 6} L${cx + tilt * .4} ${cerv + len * .45}"/>`;
+    }
+  }
+  const rootOnly = has('root');
+  const ck = CROWNS.find(has);
+  const crownCls = 'crown' + (ck ? ' cr ' + ck : has('ven') ? ' ven' : '') + (has('disc') ? ' disc' : '') + (rootOnly ? ' gone' : '');
+  const extra = (has('car') ? `<circle class="car-dot" cx="20" cy="${top + ch * 0.45}" r="3"/>` : '')
+    + (has('cerv') ? `<circle class="cerv-dot" cx="${L + 5}" cy="${cerv - 4}" r="2.6"/>` : '')
+    + (has('wedge') ? `<path class="wedge" d="M${Rr - 1} ${cerv - 8} L${Rr - 6} ${cerv - 4} L${Rr - 1} ${cerv - 1} Z"/>` : '')
+    + (has('cfil') ? `<rect class="cfil" x="${20 - 3}" y="${cerv - 6}" width="8" height="4.5" rx="1.5"/>` : '')
+    + (has('pulp') ? `<ellipse class="pulp" cx="20" cy="${cerv - ch * .3}" rx="${Math.min(w * .18, 5)}" ry="${ch * .18}"/>` : '')
+    + (has('inlay') ? `<path class="inlay" d="M${20 - 4} ${cerv + 1} L${20 + 4} ${cerv + 1} L${20 + 2.5} ${cerv - ch * .45} L${20 - 2.5} ${cerv - ch * .45} Z"/>` : '')
+    + (has('abut') || has('heal') ? `<rect class="${has('abut') ? 'abut' : 'heal'}" x="${20 - 5}" y="${cerv - (has('abut') ? 9 : 4)}" width="10" height="${has('abut') ? 9 : 4}" rx="1.5"/>` : '')
+    + (has('calc') || has('calc2') ? `<path class="calc" d="M${L + 1} ${cerv - 2} L${Rr - 1} ${cerv - 2}" style="stroke-width:${has('calc2') ? 4.5 : 2.5}"/>` : '');
+  const sc = has('milk') ? ' translate(20 40) scale(.82) translate(-20 -40)' : '';
+  const flip = `transform="${up ? 'translate(0 80) scale(1 -1)' : ''}${sc}"`;
+  const miss = has('miss');
+  return `<svg class="tsvg ${miss ? 'miss' : ''} ${has('ret') ? 'ret' : ''}" viewBox="0 ${up ? -16 : 0} 40 96" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><g ${flip}>${roots}<path class="${crownCls}" d="${crown}"/>${rootOnly ? '' : extra}</g>${miss ? `<path class="x" d="M6 ${up ? 6 : 10} L34 ${up ? 70 : 74} M34 ${up ? 6 : 10} L6 ${up ? 70 : 74}"/>` : ''}</svg>`;
+}
+// розкриті вкладки в панелі зуба: за замовчуванням ті, де є позначки, і «Ураження»
+const isOpenG = (g, n) => S.openG && g in S.openG ? S.openG[g] : n > 0 || g === 'les' || g === 'need';
+const DRAWN = ['car', ...CROWNS, 'endo', 'cpart', 'c0', 'ap1', 'ap2', 'ap3', 'post', 'pulp', 'cfil', 'inlay', 'abut', 'heal', 'imp', 'miss', 'ven', 'ret', 'root', 'milk', 'disc', 'cerv', 'wedge', 'fis', 'calc', 'calc2', 'ph', 'g0'];
 function tChart(p) {
   const s = S.sel, t = s && p.teeth[s];
-  const tooth = n => { const x = normTooth(p.teeth[n]); const f = x.find || []; const nd = (x.need || []).length;
-    return `<button class="tooth ${S.sel == n ? 'sel' : ''}" data-tooth="${n}" title="${n}${f.length ? ': ' + f.map(k => FK(k)[1]).join(', ') : ''}${nd ? ' · зробити: ' + x.need.join(', ') : ''}"><b>${n}</b><span class="segs">${f.map(k => `<i style="background:${FK(k)[2]}"></i>`).join('')}</span>${nd ? `<span class="need">${nd}</span>` : ''}</button>`; };
+  const tooth = n => { const x = normTooth(p.teeth[n]); const f = x.find || []; const nd = (x.need || []).length; const up = isUpper(n);
+    const sv = Object.values(x.surf || {});
+    const other = f.filter(k => FK(k) && !DRAWN.includes(k) && !(k === 'fil' && sv.includes('fil')));
+    const segs = `<span class="segs">${other.map(k => `<i style="background:${FK(k)[2]}"></i>`).join('')}</span>`;
+    const parts = [toothSVG(n, f), occlSVG(n, x.surf, f), `<b>${n}</b>`, segs];
+    return `<button class="tooth ${up ? 'up' : 'lo'} ${S.sel == n ? 'sel' : ''}" data-tooth="${n}" title="${n}${f.length ? ': ' + f.map(k => FK(k)[1]).join(', ') : ''}${nd ? ' · зробити: ' + x.need.join(', ') : ''}">${(up ? parts : parts.reverse()).join('')}${nd ? `<span class="need">${nd}</span>` : ''}</button>`; };
   const w8 = n => !!(p.wisdom === true || (p.w8 || {})[n]);
   const any8 = [18, 28, 38, 48].some(w8);
   const half = list => list.map(n => n % 10 !== 8 ? tooth(n) : w8(n) ? tooth(n) : any8 ? '<div></div>' : '').join('');
@@ -508,12 +601,13 @@ function tChart(p) {
 <div class="jaw lo" style="--n:${n8}">${row(LOWER)}</div>
 <div class="jaw-lbl">Нижня щелепа</div>
 <div class="chart-foot">
-<div class="legend">${FIND.map(([, n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('')}</div>
+<div class="legend">${(() => { const used = new Set(); Object.values(p.teeth).forEach(t => { (t.find || []).forEach(k => used.add(k)); Object.values(t.surf || {}).forEach(k => used.add(k)); }); const l = FIND.filter(f => used.has(f[0]) && !['ph', 'g0'].includes(f[0])); return l.length ? l.map(([, n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('') : '<span>Позначок поки немає. Натисніть на зуб.</span>'; })()}</div>
 <div class="w8"><span class="muted">Зуби мудрості</span>${[18, 28, 38, 48].map(n => `<label class="pill ${w8(n) ? 'on' : ''}"><input type="checkbox" data-w8="${n}" ${w8(n) ? 'checked' : ''} hidden>${n}</label>`).join('')}</div>
 </div></div>
 <aside class="tpanel">${t ? `<div class="tp-h"><h3>Зуб ${s}</h3>${S.dirty ? '<span class="tag a">не збережено</span>' : ''}</div>
-<div class="tp-blk"><div class="tp-t">Що маємо</div><div class="clist">${FIND.map(([k, n, c]) => `<label class="chk"><input type="checkbox" data-dfind="${k}" ${S.draft.find.includes(k) ? 'checked' : ''}><i class="mk" style="background:${c}"></i>${n}</label>`).join('')}</div></div>
-<div class="tp-blk"><div class="tp-t">Що потрібно зробити</div><div class="clist">${TPROC.map(x => `<label class="chk"><input type="checkbox" data-dneed="${esc(x)}" ${S.draft.need.includes(x) ? 'checked' : ''}>${x}</label>`).join('')}</div><p class="small muted" style="margin:6px 0 0">Попередній список, уточнимо з лікарем.</p></div>
+<div class="tp-blk"><div class="tp-t">Поверхні</div><div class="surf-ed">${occlSVG(s, S.draft.surf, S.draft.find, true)}<div class="small muted">Натискайте на ділянку: карієс → пломба → чисто.<div class="surf-leg"><span><i style="background:${SURF_COL.car}"></i>Карієс</span><span><i style="background:${SURF_COL.fil}"></i>Пломба</span></div></div></div></div>
+<div class="tp-blk"><div class="tp-t">Що маємо</div>${FGROUPS.map(([g, gn]) => { const items = FIND.filter(f => f[3] === g), on = items.filter(f => S.draft.find.includes(f[0])), open = isOpenG(g, on.length); return `<div class="acc ${open ? 'open' : ''}"><button class="acc-h" data-grp="${g}"><span>${gn}</span>${on.length ? `<span class="acc-dots">${on.map(f => `<i style="background:${f[2]}" title="${f[1]}"></i>`).join('')}</span>` : ''}<span class="acc-c">${open ? '−' : '+'}</span></button>${open ? `<div class="clist">${items.map(([k, n, c, , ex]) => { const fs = FSETS[ex]; if (fs) { if (Object.keys(fs[1])[0] !== k) return ''; return `<div class="fset"><div class="fset-l">${fs[0]}</div><div class="chips">${Object.entries(fs[1]).map(([kk, lbl]) => `<button class="chip ${S.draft.find.includes(kk) ? 'on' : ''}" data-dchip="${kk}" style="--c:${FK(kk)[2]}">${lbl}</button>`).join('')}</div></div>`; } return `<label class="chk"><input type="checkbox" data-dfind="${k}" ${S.draft.find.includes(k) ? 'checked' : ''}><i class="mk" style="background:${c}"></i>${n}</label>`; }).join('')}</div>` : ''}</div>`; }).join('')}</div>
+<div class="tp-blk">${(() => { const on = S.draft.need.length, open = isOpenG('need', on); return `<div class="acc ${open ? 'open' : ''}"><button class="acc-h" data-grp="need"><span class="tp-t" style="margin:0">Що потрібно зробити</span>${on ? `<span class="acc-n">${on}</span>` : ''}<span class="acc-c">${open ? '−' : '+'}</span></button>${open ? `<div class="clist">${TPROC.map(x => `<label class="chk"><input type="checkbox" data-dneed="${esc(x)}" ${S.draft.need.includes(x) ? 'checked' : ''}>${x}</label>`).join('')}</div><p class="small muted" style="margin:6px 0 0">Попередній список, уточнимо з лікарем.</p>` : ''}</div>`; })()}</div>
 <div><label for="tn">Нотатка лікаря</label><textarea id="tn">${esc(S.draft.n)}</textarea></div>
 <div class="tp-act"><button class="p" data-a="tapply">Застосувати до зуба ${s}</button>${S.dirty ? '<button class="g" data-a="tcancel">Скасувати</button>' : ''}</div>` : '<h3>Оберіть зуб</h3><p class="muted" style="margin:0">Натисніть на зуб, позначте, що маємо і що потрібно зробити, і натисніть «Застосувати».</p>'}</aside></div>`;
 }
@@ -595,12 +689,15 @@ app.addEventListener('submit', async e => {
 });
 
 app.addEventListener('click', async e => {
-  const b = e.target.closest('[data-a],[data-tab],[data-open],[data-tooth],[data-addt],[data-rec],[data-rm],[data-addp],[data-pv],[data-fdel],[data-3d],[data-view],#mb'); if (!b) return;
+  const b = e.target.closest('[data-a],[data-tab],[data-open],[data-tooth],[data-addt],[data-rec],[data-rm],[data-addp],[data-pv],[data-fdel],[data-3d],[data-view],[data-surf],[data-grp],[data-dchip],#mb'); if (!b) return;
   const d = b.dataset, p = P();
   if (b.id === 'mb' && e.target === b) return go({ modal: null });
   if (d.open) return go({ pid: +d.open, view: 'pt', tab: 'card', sel: null, dirty: false });
   if (d.tab) return go({ tab: d.tab });
-  if (d.tooth) { if (S.dirty && S.sel !== +d.tooth) toast(`Зміни для зуба ${S.sel} не збережено`); const x = normTooth(p.teeth[+d.tooth]); return go({ sel: +d.tooth, dirty: false, draft: { find: [...x.find], need: [...(x.need || [])], n: x.n || '' } }); }
+  if (b.dataset.dchip) { const k = b.dataset.dchip, ex = FK(k)[4], had = S.draft.find.includes(k); const set = new Set(S.draft.find); FIND.filter(f => f[4] === ex).forEach(f => set.delete(f[0])); if (!had) set.add(k); S.draft.find = FIND.map(f => f[0]).filter(x => set.has(x)); return go({ dirty: true }); }
+  if (b.dataset.grp) { S.openG = S.openG || {}; const g = b.dataset.grp; S.openG[g] = !isOpenG(g, g === 'need' ? S.draft.need.length : FIND.filter(f => f[3] === g && S.draft.find.includes(f[0])).length); return go({}); }
+  if (b.dataset.surf !== undefined) { const k = b.dataset.surf, cur = S.draft.surf[k], nx = !cur ? 'car' : cur === 'car' ? 'fil' : null; if (nx) S.draft.surf[k] = nx; else delete S.draft.surf[k]; return go({ dirty: true }); }
+  if (d.tooth) { if (S.dirty && S.sel !== +d.tooth) toast(`Зміни для зуба ${S.sel} не збережено`); const x = normTooth(p.teeth[+d.tooth]); return go({ sel: +d.tooth, dirty: false, draft: { find: [...x.find], need: [...(x.need || [])], n: x.n || '', surf: { ...(x.surf || {}) } } }); }
   if (d.addt) { const t = p.teeth[S.sel]; p.plans[+d.addt].push([S.sel, t.s === 'miss' ? 'Імплант під ключ' : t.s === 'car' ? 'Лікування карієсу' : 'Лікування каналів', t.s === 'miss' ? 25000 : t.s === 'car' ? 2000 : 4500]); toast('Додано в «' + VN[+d.addt] + '»'); return persist(p); }
   if (d.rec) { p.rec = +d.rec; persist(p); return go({}); }
   if (d.rm) { const [v, i] = d.rm.split(':'); p.plans[v].splice(i, 1); persist(p); return go({}); }
@@ -625,8 +722,8 @@ app.addEventListener('click', async e => {
       if (S.demo) return go({ demo: false, role: null, pts: [], pid: null, view: 'list' });
       await sb.auth.signOut(); return go({ user: null, role: null, pts: [], pid: null, view: 'list', sent: null, busy: false });
     case 'back': return go({ view: 'list', pid: null });
-    case 'tapply': { const x = p.teeth[S.sel]; x.find = [...S.draft.find]; x.need = [...S.draft.need]; x.n = S.draft.n; delete x.s; delete x.marks; persist(p, true); toast(`Зуб ${S.sel} збережено`); return go({ dirty: false }); }
-    case 'tcancel': { const x = normTooth(p.teeth[S.sel]); return go({ dirty: false, draft: { find: [...x.find], need: [...(x.need || [])], n: x.n || '' } }); }
+    case 'tapply': { const x = p.teeth[S.sel]; const sv = Object.values(S.draft.surf); const fs = new Set(S.draft.find); if (sv.includes('car')) fs.add('car'); if (sv.includes('fil')) fs.add('fil'); x.find = FIND.map(f => f[0]).filter(k => fs.has(k)); x.need = [...S.draft.need]; x.n = S.draft.n; x.surf = { ...S.draft.surf }; delete x.s; delete x.marks; persist(p, true); toast(`Зуб ${S.sel} збережено`); return go({ dirty: false, draft: { ...S.draft, find: [...x.find] } }); }
+    case 'tcancel': { const x = normTooth(p.teeth[S.sel]); return go({ dirty: false, draft: { find: [...x.find], need: [...(x.need || [])], n: x.n || '', surf: { ...(x.surf || {}) } } }); }
     case 'home': return S.role === 'dr' ? go({ view: 'list', pid: null }) : null;
     case 'profile': return go({ view: 'profile', pid: null });
     case 'mephoto-del': { if (!S.demo && S.me.photo) await sb.storage.from('doctor-photos').remove([S.me.photo]); delete S.me.photo; saveMe(true); return go({}); }
@@ -650,7 +747,7 @@ app.addEventListener('input', e => {
   if (t.dataset.f) { p[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? +t.value : t.value; return persist(p); }
   if (t.dataset.fnote) { const f = p.files.find(x => x.path === t.dataset.fnote); if (f) { f.note = t.value; persist(p); } return; }
   if (t.dataset.w8) { const n = +t.dataset.w8; if (p.wisdom === true) p.w8 = { 18: true, 28: true, 38: true, 48: true }; p.wisdom = false; p.w8 = { ...(p.w8 || {}), [n]: t.checked }; if (!t.checked && S.sel === n) S.sel = null; persist(p); return go({}); }
-  if (t.dataset.dfind || t.dataset.dneed) { const key = t.dataset.dfind ? 'find' : 'need', v = t.dataset.dfind || t.dataset.dneed, order = t.dataset.dfind ? FIND.map(f => f[0]) : TPROC; const set = new Set(S.draft[key]); t.checked ? set.add(v) : set.delete(v); S.draft[key] = order.filter(k => set.has(k)); return go({ dirty: true }); }
+  if (t.dataset.dfind || t.dataset.dneed) { const key = t.dataset.dfind ? 'find' : 'need', v = t.dataset.dfind || t.dataset.dneed, order = t.dataset.dfind ? FIND.map(f => f[0]) : TPROC; const set = new Set(S.draft[key]); if (t.checked && t.dataset.dfind) { const ex = FK(v)[4]; if (ex) FIND.filter(f => f[4] === ex).forEach(f => set.delete(f[0])); } t.checked ? set.add(v) : set.delete(v); S.draft[key] = order.filter(k => set.has(k)); return go({ dirty: true }); }
   if (t.id === 'tn') { S.draft.n = t.value; if (!S.dirty) { S.dirty = true; const h = document.querySelector('.tp-h'); if (h && !h.querySelector('.tag')) h.insertAdjacentHTML('beforeend', '<span class="tag a">не збережено</span>'); } return; }
   if (t.dataset.mo) { p.months[+t.dataset.mo] = +t.value; return persist(p); }
   if (t.dataset.vi) { p.visits[+t.dataset.vi] = +t.value; return persist(p); }
