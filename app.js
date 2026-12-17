@@ -28,12 +28,12 @@ const LOWER = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
 const ADULT_TEETH = [...UPPER, ...LOWER];
 const mkTeeth = (o = {}) => { const t = {}; for (const n of ADULT_TEETH) t[n] = { s: 'ok', n: '' }; return Object.assign(t, o); };
 
-const blankPatient = () => ({ name: 'Новий пацієнт', by: '', sex: 'Ж', phone: '', email: '', addr: '', complaint: '', hist: '', meds: '', allergy: '', chronic: '', habits: '', preg: false, smoke: false, cons1: false, cons2: false, cons3: false, doctor: '', status: 'Новий', next: '—', wisdom: false, files: [], teeth: mkTeeth(), plans: [[], [], []], months: [12, 12, 12], visits: [10, 10, 10], rec: 1, chosen: null });
+const blankPatient = () => ({ name: 'Новий пацієнт', by: '', sex: 'Ж', phone: '', email: '', addr: '', complaint: '', hist: '', meds: '', allergy: '', chronic: '', habits: '', preg: false, smoke: false, cons1: false, cons2: false, cons3: false, doctor: '', status: 'Новий', next: '—', wisdom: false, w8: {}, files: [], teeth: mkTeeth(), plans: [[], [], []], months: [12, 12, 12], visits: [10, 10, 10], rec: 1, chosen: null });
 
 // Выдуманные данные только для демо-режима.
 const DEMO = [
   { ...blankPatient(), id: 1, name: 'Тестова Анна Сергіївна', by: 1989, phone: '+7 900 000-00-01', email: 'patient@example.com', complaint: 'Скупченість передніх зубів, кровоточать ясна', hist: 'Брекети в 14 років, без ретейнера', meds: 'L-тироксин 50 мкг', allergy: 'Лідокаїн', chronic: 'Гіпотиреоз', habits: 'Бруксизм уночі', cons1: true, cons2: true, doctor: 'Демо-лікар', status: 'План готовий', next: '12.01.2027',
-    teeth: mkTeeth({ 18: { s: 'miss', n: '' }, 16: { s: 'endo', n: 'канали 2019' }, 26: { s: 'cr', n: '' }, 36: { s: 'tx', n: 'глибокий карієс' }, 46: { s: 'fil', n: '' }, 38: { s: 'miss', n: '' }, 12: { s: 'car', n: '' } }),
+    teeth: mkTeeth({ 16: { s: 'endo', n: 'канали 2019' }, 26: { s: 'cr', n: '' }, 36: { s: 'tx', n: 'глибокий карієс' }, 46: { s: 'fil', n: '' }, 12: { s: 'car', n: '' } }),
     plans: [[[0, 'Консультація, діагностика', 800], [36, 'Лікування карієсу', 2000], [0, 'Брекети метал, 1 щелепа', 25000], [0, 'Ретейнер', 3000]],
       [[0, 'Консультація, діагностика', 800], [36, 'Лікування каналів', 4500], [36, 'Коронка металокераміка', 6000], [0, 'Брекети кераміка, 1 щелепа', 35000], [0, 'Ретейнер', 3000]],
       [[0, 'Консультація, діагностика', 800], [36, 'Лікування каналів', 4500], [36, 'Коронка цирконій', 10000], [0, 'Елайнери, курс', 90000], [0, 'Ретейнер', 3000]]],
@@ -234,14 +234,17 @@ async function deleteFile(path) {
 function tChart(p) {
   const s = S.sel, t = s && p.teeth[s];
   const tooth = n => { const x = p.teeth[n]; return `<button class="tooth ${S.sel == n ? 'sel' : ''} ${n === 11 || n === 41 ? 'ml' : ''}" data-tooth="${n}" title="${n}: ${STAT[x.s][0]}"><b>${n}</b><span class="dot" style="background:${STAT[x.s][1]}"></span></button>`; };
-  const W = n => p.wisdom || n % 10 !== 8;
-  const up = UPPER.filter(W), lo = LOWER.filter(W), cols = `style="grid-template-columns:repeat(${up.length},minmax(0,1fr))"`;
-  return `<div class="split" style="margin-top:16px"><div class="sec" style="margin:0"><div class="row" style="justify-content:space-between"><h3>Зубна формула: ${up.length + lo.length} зубів, нумерація FDI</h3><span class="small muted">Пацієнт дивиться на нас: ліворуч на екрані його права сторона</span></div>
-<label class="chk" style="margin:8px 0"><input type="checkbox" id="wz" ${p.wisdom ? 'checked' : ''}>Показати зуби мудрості (18, 28, 38, 48)</label>
-<div class="small muted" style="margin:6px 0">Верхня щелепа, ${up.length} зубів</div><div class="jaw" ${cols}>${up.map(tooth).join('')}</div>
-<div style="height:10px"></div><div class="jaw lo" ${cols}>${lo.map(tooth).join('')}</div><div class="small muted" style="margin-top:6px">Нижня щелепа, ${lo.length} зубів</div>
+  const w8 = n => !!(p.wisdom === true || (p.w8 || {})[n]);
+  const any8 = [18, 28, 38, 48].some(w8);
+  const row = list => list.map(n => n % 10 !== 8 ? tooth(n) : w8(n) ? tooth(n) : any8 ? '<div></div>' : '').join('');
+  const cnt = list => list.filter(n => n % 10 !== 8 || w8(n)).length;
+  const cols = `style="grid-template-columns:repeat(${any8 ? 16 : 14},minmax(0,1fr))"`;
+  return `<div class="split" style="margin-top:16px"><div class="sec" style="margin:0"><div class="row" style="justify-content:space-between"><h3>Зубна формула: ${cnt(UPPER) + cnt(LOWER)} зубів, нумерація FDI</h3><span class="small muted">Пацієнт дивиться на нас: ліворуч на екрані його права сторона</span></div>
+<div class="row" style="margin:8px 0;gap:14px"><span class="small muted">Зуби мудрості:</span>${[18, 28, 38, 48].map(n => `<label class="chk"><input type="checkbox" data-w8="${n}" ${w8(n) ? 'checked' : ''}>${n}</label>`).join('')}</div>
+<div class="small muted" style="margin:6px 0">Верхня щелепа, ${cnt(UPPER)} зубів</div><div class="jaw" ${cols}>${row(UPPER)}</div>
+<div style="height:10px"></div><div class="jaw lo" ${cols}>${row(LOWER)}</div><div class="small muted" style="margin-top:6px">Нижня щелепа, ${cnt(LOWER)} зубів</div>
 <div class="legend">${Object.values(STAT).map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('')}</div>
-<p class="small muted" style="margin:10px 0 0">Нумерація FDI: перша цифра це чверть щелепи (1 верхня права, 2 верхня ліва, 3 нижня ліва, 4 нижня права), друга це номер зуба від центру (1–8). Вісімки приховані, увімкніть, якщо вони є.</p></div>
+<p class="small muted" style="margin:10px 0 0">Нумерація FDI: перша цифра це чверть щелепи (1 верхня права, 2 верхня ліва, 3 нижня ліва, 4 нижня права), друга це номер зуба від центру (1–8). Зуби мудрості відмічайте окремо, лише ті, що є.</p></div>
 <div class="sec" style="margin:0">${t ? `<h3>Зуб ${s}</h3><label style="margin-top:10px" for="ts">Стан</label><select id="ts">${Object.entries(STAT).map(([k, [n]]) => `<option value="${k}" ${t.s === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
 <label for="tn" style="margin-top:10px">Нотатка лікаря</label><textarea id="tn">${esc(t.n)}</textarea>
 <label style="margin-top:10px">Додати в план</label><div style="display:grid;gap:6px">${VN.map((v, i) => `<button data-addt="${i}">+ в «${v}»</button>`).join('')}</div>` : '<h3>Оберіть зуб</h3><p class="muted">Натисніть на зуб, щоб вказати стан і додати лікування в план.</p>'}</div></div>`;
@@ -370,7 +373,7 @@ app.addEventListener('input', e => {
   if (!p) return;
   if (t.dataset.f) { p[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? +t.value : t.value; return persist(p); }
   if (t.dataset.fnote) { const f = p.files.find(x => x.path === t.dataset.fnote); if (f) { f.note = t.value; persist(p); } return; }
-  if (t.id === 'wz') { p.wisdom = t.checked; if (!p.wisdom && S.sel % 10 === 8) S.sel = null; persist(p); return go({}); }
+  if (t.dataset.w8) { const n = +t.dataset.w8; if (p.wisdom === true) p.w8 = { 18: true, 28: true, 38: true, 48: true }; p.wisdom = false; p.w8 = { ...(p.w8 || {}), [n]: t.checked }; if (!t.checked && S.sel === n) S.sel = null; persist(p); return go({}); }
   if (t.id === 'ts') { p.teeth[S.sel].s = t.value; persist(p); return go({}); }
   if (t.id === 'tn') { p.teeth[S.sel].n = t.value; return persist(p); }
   if (t.dataset.mo) { p.months[+t.dataset.mo] = +t.value; return persist(p); }
