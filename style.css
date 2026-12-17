@@ -403,31 +403,6 @@ button.p:active:not(:disabled){transform:translateY(1px)}
  .tcard.empty{display:none}
 }
 .tcard.full{background:var(--bg)!important}
-/* ===== live sky ===== */
-body::before{display:none}
-body{background:transparent}
-html{background:#0b1730}
-#sky{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
-#sky svg{width:100%;height:100%;display:block}
-.sky-veil{position:absolute;inset:0;background:light-dark(linear-gradient(180deg,rgba(246,250,251,.30),rgba(246,250,251,.50)),linear-gradient(180deg,rgba(5,10,14,.35),rgba(5,10,14,.55)))}
-#sky .cl{animation:drift 260s linear infinite}#sky .cl.fast{animation-duration:170s}
-@keyframes drift{from{transform:translateX(-160px)}to{transform:translateX(160px)}}
-#sky .cl{animation-direction:alternate}
-#sky .stars circle{animation:tw 6s ease-in-out infinite}
-@keyframes tw{0%,100%{opacity:1}50%{opacity:.35}}
-#sky .rain{animation:rain .6s linear infinite}@keyframes rain{from{transform:translate(0,-40px)}to{transform:translate(-10px,40px)}}
-#sky .snow{animation:snow 9s linear infinite alternate}@keyframes snow{from{transform:translate(0,-30px)}to{transform:translate(20px,30px)}}
-@media(prefers-reduced-motion:reduce){#sky *{animation:none!important}}
-:root{--glass:light-dark(rgba(255,255,255,.58),rgba(14,22,30,.52));--glass2:light-dark(rgba(255,255,255,.42),rgba(255,255,255,.05))}
-.sec,.chart,.tpanel,.pcard2,.frow2,.ftile,.pp-plan,.pp-box,.pp-ai,.ai-plan,.plan,.pcard,.mod>div,.lform,.ct-load>div,.bar,.pstrip{backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%)}
-.pnav{background:var(--glass);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);border:1px solid var(--gline);border-radius:16px;padding:12px 10px;margin-top:24px;box-shadow:var(--gshadow)}
-.sky-b{width:auto;padding:0 10px!important;border-radius:19px;gap:4px;display:inline-flex!important}.sky-b small{font-size:13px;font-weight:600}
-.login-tools{position:fixed;top:14px;right:14px;z-index:5;display:flex;gap:6px}.login .login-tools .theme-b{position:static;background:var(--glass);backdrop-filter:blur(12px)}
-.login .hero{background:transparent;text-shadow:0 2px 18px rgba(0,0,0,.25)}
-.login .hero{background:linear-gradient(150deg,rgba(11,111,105,.55),rgba(26,169,184,.28))!important;backdrop-filter:blur(6px)}
-html[data-sky=night] .sky-veil{background:light-dark(linear-gradient(180deg,rgba(236,242,248,.62),rgba(236,242,248,.72)),linear-gradient(180deg,rgba(5,10,14,.25),rgba(5,10,14,.45)))}
-html[data-sky=dusk] .sky-veil,html[data-sky=dawn] .sky-veil{background:light-dark(linear-gradient(180deg,rgba(250,244,246,.42),rgba(250,244,246,.58)),linear-gradient(180deg,rgba(5,10,14,.35),rgba(5,10,14,.5)))}
-h1,h2{text-shadow:light-dark(0 1px 14px rgba(255,255,255,.55),0 1px 14px rgba(0,0,0,.45))}
 /* art chart */
 .art-jaw .jaw-half{display:flex;gap:0;align-items:stretch}
 .art-jaw{grid-template-columns:minmax(0,1fr) 6px minmax(0,1fr)}
