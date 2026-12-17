@@ -105,10 +105,11 @@ function vLogin() {
 <svg viewBox="0 0 520 150" fill="none" stroke="#fff" stroke-width="2">${Array.from({ length: 16 }, (_, i) => { const x = 10 + i * 31, y = 40 + Math.abs(7.5 - i) ** 1.6 * 1.2; return `<path d="M${x} ${y} q13 -14 26 0 v22 q-3 22 -8 26 q-5 -12 -5 -16 q0 4 -5 16 q-5 -4 -8 -26z" fill="${i === 5 ? '#fff' : 'none'}"/>`; }).join('')}</svg></div>
 <div class="lform"><h2>Вход</h2>
 <p class="muted small" style="margin:0">Для врачей и пациентов. Роль определяется после входа.</p>
-${CONFIGURED ? `<button class="gbtn" data-a="google" ${S.busy ? 'disabled' : ''}>${GOOGLE_ICON} Войти через Google</button>
-<div class="or">или по почте</div>
+${CONFIGURED ? `<form id="pf" style="display:grid;gap:10px"><div><label for="pe">Email</label><input id="pe" type="email" required autocomplete="email" placeholder="name@example.com"></div><div><label for="pp">Пароль</label><input id="pp" type="password" required autocomplete="current-password"></div><button class="p" type="submit" ${S.busy ? 'disabled' : ''}>Войти</button></form>
+<div class="or">или</div>
+<button class="gbtn" data-a="google" ${S.busy ? 'disabled' : ''}>${GOOGLE_ICON} Войти через Google</button>
 ${S.sent ? `<div class="note" style="margin:0">Мы отправили ссылку для входа на <b>${esc(S.sent)}</b>. Откройте письмо и нажмите на ссылку.</div><button class="g" data-a="resend">Другая почта</button>`
-    : `<form id="mf" style="display:grid;gap:10px"><div><label for="me">Email</label><input id="me" type="email" required autocomplete="email" placeholder="name@example.com"></div><button class="p" type="submit" ${S.busy ? 'disabled' : ''}>Прислать ссылку для входа</button></form>`}`
+    : `<form id="mf" style="display:grid;gap:10px"><div><label for="me">Нет пароля? Ссылка на почту</label><input id="me" type="email" required autocomplete="email" placeholder="name@example.com"></div><button type="submit" ${S.busy ? 'disabled' : ''}>Прислать ссылку для входа</button></form>`}`
     : `<div class="note" style="margin:0">Вход ещё не подключён: нужно вписать ключи Supabase в config.js.</div>`}
 <div class="or">без входа</div>
 <div class="row"><button data-a="demo-dr">Демо: врач</button><button data-a="demo-pt">Демо: пациент</button></div>
@@ -219,6 +220,13 @@ const redirectTo = location.origin + location.pathname;
 
 app.addEventListener('submit', async e => {
   e.preventDefault();
+  if (e.target.id === 'pf') {
+    go({ busy: true });
+    const { error } = await sb.auth.signInWithPassword({ email: $('#pe').value.trim(), password: $('#pp').value });
+    go({ busy: false });
+    if (error) toast(error.message === 'Invalid login credentials' ? 'Неверная почта или пароль' : 'Не получилось: ' + error.message);
+    return;
+  }
   if (e.target.id !== 'mf') return;
   const email = $('#me').value.trim(); if (!email) return;
   go({ busy: true });
