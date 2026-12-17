@@ -147,7 +147,7 @@ a.btn:hover{background:var(--soft)}
 .vw-th img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:var(--line)}
 .vw-th span{font-size:12px;padding:6px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vw-th.on{border-color:var(--acc)}
-.vw-main{display:flex;flex-direction:column;min-height:0;background:#f3f5f5}
+.vw-main{display:flex;flex-direction:column;min-height:0;background:light-dark(#f3f5f5,#101614)}
 .vw-stage{flex:1;position:relative;min-height:0;touch-action:none;display:grid;place-items:center}
 .vw-stage canvas{position:absolute;inset:0;width:100%;height:100%}
 .vw-img{max-width:calc(100% - 48px);max-height:calc(100% - 48px);object-fit:contain;border-radius:8px;box-shadow:0 4px 24px #0002}
@@ -237,7 +237,7 @@ button.ft-prev:not(:disabled):hover .ft-ext{color:var(--acc)}
 .tooth.sel{background:var(--mist);border-color:var(--acc)}
 .tooth b{font-size:12px;color:var(--mute);font-weight:600}.tooth.sel b{color:var(--acc)}
 .tsvg{width:100%;height:104px;overflow:visible}
-.tsvg .crown{fill:#fff;stroke:#b7bcbc;stroke-width:1}
+.tsvg .crown{fill:light-dark(#fff,#eef1ef);stroke:#b7bcbc;stroke-width:1}
 .tsvg .crown.disc{fill:#e9dcc4}
 .tsvg .crown.cr{fill:#e4dafd;stroke:#8b5cf6;stroke-width:1.4}.tsvg .crown.crm{fill:#d9dee5;stroke:#64748b}.tsvg .crown.crz{fill:#f3efff}.tsvg .crown.crmc{fill:#d6c8fb}
 .tsvg .crown.tcr{fill:#f4f0ff;stroke-dasharray:3 2}
@@ -274,6 +274,11 @@ button.ft-prev:not(:disabled):hover .ft-ext{color:var(--acc)}
 .acc .clist{padding-bottom:8px}
 .fset{padding:6px 4px 8px}.fset-l{font-size:13px;color:var(--mute);margin-bottom:6px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font:500 13px Inter,sans-serif;color:var(--ink);cursor:pointer;min-height:0}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:4px 10px;font:500 13px Inter,sans-serif;color:var(--ink);cursor:pointer;min-height:0}
 .chip:hover{border-color:var(--mute)}
 .chip.on{background:var(--c);border-color:var(--c);color:#fff}
+
+/* theme toggle */
+.theme-b{min-height:0;width:38px;height:38px;padding:0;display:inline-grid;place-items:center;border-radius:50%;font-size:17px;line-height:1}
+.login .theme-b{position:fixed;top:14px;right:14px;z-index:5;background:var(--bg)}
+:root.dark .tsvg.miss g,:root.dark .occl.miss g{opacity:.3}
