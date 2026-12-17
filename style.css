@@ -285,3 +285,9 @@ button.ft-prev:not(:disabled):hover .ft-ext{color:var(--acc)}
 
 .crumb{background:none;border:0;padding:4px 6px;min-height:0;color:var(--mute);border-radius:6px;font:inherit}
 .crumb:hover{color:var(--ink);background:var(--soft)}
+
+.ico{min-height:0;width:32px;height:32px;padding:0!important;display:inline-grid!important;place-items:center;color:var(--mute);border-radius:8px}
+.ico:hover{background:var(--soft);color:var(--ink)}.ico.del:hover{color:var(--warn);background:var(--warnbg)}
+.vw-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:46px;height:46px;min-height:0;padding:0;border-radius:50%;background:var(--bg);border:1px solid var(--line);font-size:28px;line-height:1;color:var(--ink);box-shadow:0 2px 10px #0002;display:grid;place-items:center}
+.vw-nav:hover{border-color:var(--acc);color:var(--acc)}.vw-nav.prev{left:16px}.vw-nav.next{right:16px}
+.vw-cnt{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:#000a;color:#fff;padding:3px 10px;border-radius:99px;z-index:2}

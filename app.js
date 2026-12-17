@@ -254,6 +254,8 @@ const isImg = f => /\.(jpe?g|png|gif|webp)$/i.test(f.name);
 const mb = b => b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' КБ' : (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + ' МБ';
 const fdate = t => new Date(t).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
+const ICO_TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
+const ICO_DL = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
 function tFiles(p) {
   const files = p.files || [];
   queueMicrotask(() => loadUrls(p));
@@ -262,7 +264,7 @@ function tFiles(p) {
 <button class="ft-prev" ${isImg(f) ? `data-view="${esc(f.path)}"` : stl ? `data-3d="${esc(f.path)}"` : ''} ${!isImg(f) && !stl ? 'disabled' : ''} title="${esc(f.name)}">${isImg(f) && urls[f.path] ? `<img src="${urls[f.path]}" alt="">` : `<span class="ft-ext">${stl ? '3D' : ext}</span>`}</button>
 <div class="ft-body"><div class="ft-name" title="${esc(f.name)}">${esc(f.name)}</div><div class="small muted">${mb(f.size)} · ${fdate(f.at).split(',')[0]}</div>
 <input class="fnote" data-fnote="${esc(f.path)}" value="${esc(f.note || '')}" placeholder="Коментар">
-<div class="ft-act">${!isImg(f) && !stl && urls[f.path] ? `<a class="btn g" href="${urls[f.path]}" target="_blank" rel="noopener" download="${esc(f.name)}">Завантажити</a>` : ''}<button class="g d" data-fdel="${esc(f.path)}" aria-label="Видалити ${esc(f.name)}">Видалити</button></div></div></div>`; };
+<div class="ft-act">${!isImg(f) && !stl && urls[f.path] ? `<a class="btn g ico" href="${urls[f.path]}" target="_blank" rel="noopener" download="${esc(f.name)}" title="Завантажити" aria-label="Завантажити ${esc(f.name)}">${ICO_DL}</a>` : ''}<button class="g ico del" data-fdel="${esc(f.path)}" title="Видалити" aria-label="Видалити ${esc(f.name)}">${ICO_TRASH}</button></div></div></div>`; };
   return `<div class="fhead"><p class="muted">Перетягніть файли на потрібний розділ або натисніть «Завантажити». Один файл до ${MAX_MB} МБ.</p>
 ${S.uploading ? `<div class="tag ok">Завантажується: ${esc(S.uploading)}…</div>` : ''}</div>
 <div class="frows">${FCATS.map(c => { const list = files.filter(f => f.cat === c.k); return `<section class="frow2" data-drop="${c.k}">
@@ -381,13 +383,17 @@ ${other.length ? `<div class="vw-sec"><div class="vw-sh">Інші файли</di
     $o('.vw-hint').textContent = V.mode === '3d' ? 'Обертати: ліва кнопка миші або палець · Наблизити: коліщатко або два пальці · Зсунути: права кнопка' : `${V.img.name} · ${mb(V.img.size)} · ${fdate(V.img.at)}`;
     stage.querySelector('.vw-img')?.remove();
     if (renderer) renderer.domElement.style.display = V.mode === '3d' ? 'block' : 'none';
-    if (V.mode === 'img') { msg.textContent = ''; stage.insertAdjacentHTML('beforeend', `<img class="vw-img" src="${urls[V.img.path] || ''}" alt="">`); }
+    stage.querySelectorAll('.vw-nav,.vw-cnt').forEach(x => x.remove());
+    if (V.mode === 'img') { msg.textContent = ''; stage.insertAdjacentHTML('beforeend', `<img class="vw-img" src="${urls[V.img.path] || ''}" alt="">`);
+      if (imgs.length > 1) { const i = imgs.indexOf(V.img); stage.insertAdjacentHTML('beforeend', `<button class="vw-nav prev" data-vw-step="-1" aria-label="Попереднє фото">‹</button><button class="vw-nav next" data-vw-step="1" aria-label="Наступне фото">›</button><div class="vw-cnt small">${i + 1} / ${imgs.length}</div>`); } }
     else if (!built) build();
   };
 
   const close = () => { alive = false; cancelAnimationFrame(raf); ro?.disconnect(); renderer?.dispose(); ov.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', onKey); };
-  const onKey = e => { if (e.key === 'Escape') close(); };
+  const step = d => { if (V.mode !== 'img' || imgs.length < 2) return; V.img = imgs[(imgs.indexOf(V.img) + d + imgs.length) % imgs.length]; paint(); };
+  const onKey = e => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1); };
   document.addEventListener('keydown', onKey);
+  let tx0 = null; stage.addEventListener('touchstart', e => { tx0 = V.mode === 'img' ? e.touches[0].clientX : null; }, { passive: true }); stage.addEventListener('touchend', e => { if (tx0 == null) return; const dx = e.changedTouches[0].clientX - tx0; if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1); tx0 = null; });
 
   async function build() {
     built = true;
@@ -428,7 +434,8 @@ ${other.length ? `<div class="vw-sec"><div class="vw-sh">Інші файли</di
   }
 
   ov.addEventListener('click', e => {
-    const b = e.target.closest('[data-vw-crumb],[data-vw-close],[data-vw-img],[data-vw-3d],[data-vw-reset],[data-vw-panel]'); if (!b) return;
+    const b = e.target.closest('[data-vw-step],[data-vw-crumb],[data-vw-close],[data-vw-img],[data-vw-3d],[data-vw-reset],[data-vw-panel]'); if (!b) return;
+    if (b.dataset.vwStep) return step(+b.dataset.vwStep);
     if (b.dataset.vwCrumb) { const c = b.dataset.vwCrumb; close(); return c === 'list' ? go({ view: 'list', pid: null }) : go({ tab: c }); }
     if (b.dataset.vwClose !== undefined) return close();
     if (b.dataset.vwPanel !== undefined) return ov.classList.toggle('side-open');
