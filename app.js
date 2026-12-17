@@ -240,11 +240,12 @@ function tCard(p) {
 // ---------- файли ----------
 const BUCKET = 'patient-files';
 const MAX_MB = 50; // ліміт безкоштовного тарифу Supabase на один файл
+const CAT_MB = { face: 200, intra: 200, xray: 200, docs: 50, stl: 50, jaw: 50 }; // великі фото стискаємо в браузері до ≤ 50 МБ // КТ без ліміту: зберігаємо по зрізах
 const FCATS = [
   { k: 'face', n: 'Фото обличчя та посмішки', h: 'Анфас, профіль, посмішка, 3/4', fmt: 'JPG, PNG, HEIC', acc: 'image/*,.heic' },
   { k: 'intra', n: 'Внутрішньоротові фото', h: 'Фронтально, бокові, оклюзійні верх і низ', fmt: 'JPG, PNG, HEIC', acc: 'image/*,.heic' },
   { k: 'xray', n: 'Рентген, ОПТГ', h: 'Панорамний знімок, прицільні, ТРГ', fmt: 'JPG, PNG, DICOM (.dcm)', acc: 'image/*,.dcm,application/dicom' },
-  { k: 'ct', n: 'КТ (КЛКТ)', h: 'Серія DICOM, запакована в ZIP', fmt: 'ZIP, папка або файли DICOM', acc: '' },
+  { k: 'ct', n: 'КТ (КЛКТ)', h: 'Серія DICOM: архів ZIP, папка або файли. Без обмеження розміру', fmt: 'ZIP, папка або файли DICOM', acc: '' },
   { k: 'stl', n: 'Скани зубів', h: 'Верхня щелепа, нижня щелепа, прикус', fmt: 'STL, PLY, OBJ', acc: '.stl,.ply,.obj' },
   { k: 'jaw', n: 'Рух щелепи', h: 'Записи датчика руху', fmt: 'формат уточнюється', acc: '' },
   { k: 'docs', n: 'Документи', h: 'Згоди, аналізи, висновки інших лікарів', fmt: 'PDF, JPG', acc: '.pdf,image/*' },
@@ -262,7 +263,7 @@ function tFiles(p) {
   const tile = f => { const stl = f.cat === 'stl' && isStl(f); const ext = esc(f.name.split('.').pop().toUpperCase().slice(0, 4));
     return `<div class="ftile">
 <button class="ft-prev" ${isImg(f) ? `data-view="${esc(f.path)}"` : stl ? `data-3d="${esc(f.path)}"` : f.cat === 'ct' ? `data-ct="${esc(f.path)}"` : ''} ${!isImg(f) && !stl && f.cat !== 'ct' ? 'disabled' : ''} title="${esc(f.name)}">${isImg(f) && urls[f.path] ? `<img src="${urls[f.path]}" alt="">` : `<span class="ft-ext">${stl ? '3D' : f.cat === 'ct' ? 'КТ' : ext}</span>`}</button>
-<div class="ft-body"><div class="ft-name" title="${esc(f.name)}">${esc(f.name)}</div><div class="small muted">${mb(f.size)} · ${fdate(f.at).split(',')[0]}</div>
+<div class="ft-body"><div class="ft-name" title="${esc(f.name)}">${esc(f.name)}</div><div class="small muted">${mb(f.size)}${f.series ? ` · ${f.parts.length} файлів` : ''} · ${fdate(f.at).split(',')[0]}</div>
 <input class="fnote" data-fnote="${esc(f.path)}" value="${esc(f.note || '')}" placeholder="Коментар">
 <div class="ft-act">${!isImg(f) && !stl && urls[f.path] ? `<a class="btn g ico" href="${urls[f.path]}" target="_blank" rel="noopener" download="${esc(f.name)}" title="Завантажити" aria-label="Завантажити ${esc(f.name)}">${ICO_DL}</a>` : ''}<button class="g ico del" data-fdel="${esc(f.path)}" title="Видалити" aria-label="Видалити ${esc(f.name)}">${ICO_TRASH}</button></div></div></div>`; };
   return `<div class="fhead"><p class="muted">Перетягніть файли на потрібний розділ або натисніть «Завантажити». Один файл до ${MAX_MB} МБ.</p>
@@ -270,7 +271,7 @@ ${S.uploading ? `<div class="tag ok">Завантажується: ${esc(S.uploa
 <div class="frows">${FCATS.map(c => { const list = files.filter(f => f.cat === c.k); return `<section class="frow2" data-drop="${c.k}">
 <div class="fr-info"><div class="fcat-h"><h3>${c.n}</h3>${list.length ? `<span class="tag ok">${list.length}</span>` : ''}</div>
 <p class="small muted" style="margin:4px 0 0">${c.h}</p><p class="small muted" style="margin:2px 0 12px">${c.fmt}</p>
-<label class="fdrop"><input type="file" multiple ${c.acc ? `accept="${c.acc}"` : ''} data-up="${c.k}" hidden><span>+ Завантажити</span><span class="small muted">або перетягніть сюди</span></label>${c.k === 'ct' ? `<div class="ct-local small"><span class="muted">Переглянути з комп'ютера, без збереження:</span><label class="lnk"><input type="file" multiple data-ctlocal hidden>архів або файли</label><label class="lnk"><input type="file" webkitdirectory multiple data-ctlocal hidden>папку</label></div>` : ''}
+<label class="fdrop"><input type="file" multiple ${c.acc ? `accept="${c.acc}"` : ''} data-up="${c.k}" hidden><span>+ Завантажити</span><span class="small muted">або перетягніть сюди</span></label>${c.k === 'ct' ? `<label class="lnk" style="margin-top:8px;display:block;text-align:center"><input type="file" webkitdirectory multiple data-up="ct" hidden>+ Завантажити папку з КТ</label>` : ''}${c.k === 'ct' ? `<div class="ct-local small"><span class="muted">Переглянути з комп'ютера, без збереження:</span><label class="lnk"><input type="file" multiple data-ctlocal hidden>архів або файли</label><label class="lnk"><input type="file" webkitdirectory multiple data-ctlocal hidden>папку</label></div>` : ''}
 ${c.k === 'stl' && list.some(isStl) ? '<button class="p" style="margin-top:10px;width:100%" data-3d="">Відкрити в 3D</button>' : ''}</div>
 <div class="fr-files">${list.length ? list.map(tile).join('') : '<div class="fr-empty small muted">Файлів ще немає</div>'}</div></section>`; }).join('')}</div>
 <div class="note" style="margin-top:28px">КТ відкривається в браузері: натисніть на файл КТ. Великі КТ (понад ${MAX_MB} МБ) поки можна лише переглянути з комп'ютера, без збереження. Розбір записів руху щелепи буде пізніше.</div>`;
@@ -475,7 +476,7 @@ ${other.length ? `<div class="vw-sec"><div class="vw-sh">Інші файли</di
 }
 
 async function loadUrls(p) {
-  const need = (p.files || []).filter(f => !urls[f.path]);
+  const need = (p.files || []).filter(f => !f.series && !urls[f.path]);
   if (!need.length) return;
   if (S.demo) return;
   const { data } = await sb.storage.from(BUCKET).createSignedUrls(need.map(f => f.path), 3600);
@@ -496,20 +497,72 @@ async function openCTFiles(list, title) {
     m.remove(); ctMod.openCT(V, title);
   } catch (e) { m.remove(); toast('Не вдалося відкрити КТ: ' + (e.message || e)); console.error(e); }
 }
+// КТ зберігаємо як окремі файли DICOM у папці (обходить ліміт 50 МБ на файл)
+async function uploadCT(p, list) {
+  ctMod = ctMod || await import('./ct.js');
+  const parts = [];
+  for (const f of list) {
+    if (await ctMod.isZip(f)) { for (const en of await ctMod.zipEntries(f)) parts.push({ name: en.name, size: en.size, read: async () => new Blob([await ctMod.zipRead(f, en)]) }); }
+    else parts.push({ name: f.webkitRelativePath || f.name, size: f.size, read: async () => f });
+  }
+  const keep = parts.filter(x => x.size > 0 && !/(^|\/)(\.|__MACOSX)|\.(exe|dll|ini|inf|lnk|bat|cmd|ds_store)$/i.test(x.name));
+  if (!keep.length) return toast('Не знайдено файлів КТ');
+  const title = list.length === 1 ? list[0].name : (list[0].webkitRelativePath?.split('/')[0] || 'КТ');
+  const dir = `${p.id}/ct/${Date.now()}`;
+  const names = []; let size = 0, done = 0, fail = 0, i = 0;
+  const worker = async () => { while (i < keep.length) { const x = keep[i++], nm = String(names.length).padStart(5, '0') + '_' + x.name.split('/').pop().replace(/[^\w.\-]+/g, '_');
+    try { const blob = await x.read(); if (blob.size > MAX_MB * 1048576) { fail++; continue; }
+      if (S.demo) urls[dir + '/' + nm] = URL.createObjectURL(blob);
+      else { const { error } = await sb.storage.from(BUCKET).upload(dir + '/' + nm, blob, { contentType: 'application/dicom' }); if (error) { fail++; continue; } }
+      names.push(nm); size += blob.size; } catch (e) { fail++; }
+    go({ uploading: `КТ, файл ${++done} з ${keep.length}` }); } };
+  go({ uploading: `КТ, файл 0 з ${keep.length}` });
+  await Promise.all(Array.from({ length: 6 }, worker));
+  if (!names.length) { go({ uploading: null }); return toast('Не вдалося завантажити КТ'); }
+  p.files = p.files || [];
+  p.files.unshift({ cat: 'ct', series: true, path: dir, parts: names.sort(), name: title, size, at: new Date().toISOString(), by: S.demo ? 'Демо' : S.user?.email, note: '' });
+  persist(p, true); go({ uploading: null });
+  toast(fail ? `КТ збережено, але ${fail} файлів не завантажилось` : `КТ збережено: ${names.length} файлів`);
+}
 async function openCTStored(path) {
-  const p = P(), f = (p.files || []).find(x => x.path === path); if (!f) return;
+  const p = P(), f0 = (p.files || []).find(x => x.path === path);
+  if (f0?.series) {
+    const paths = f0.parts.map(n => path + '/' + n);
+    if (!S.demo) { for (let k = 0; k < paths.length; k += 200) { const { data } = await sb.storage.from(BUCKET).createSignedUrls(paths.slice(k, k + 200), 3600); (data || []).forEach(d => { if (d.signedUrl) urls[d.path] = d.signedUrl; }); } }
+    const lazy = paths.filter(x => urls[x]).map(x => ({ name: x, size: 2048, slice: () => null, url: urls[x] }));
+    if (!lazy.length) return toast('Немає доступу до файлів КТ');
+    return openCTFiles(lazy, f0.note || f0.name);
+  }
+  const f = f0; if (!f) return;
   if (!urls[path]) await loadUrls(p);
   if (!urls[path]) return toast('Немає доступу до файлу');
   toast('Завантажую КТ…');
   try { const blob = await (await fetch(urls[path])).blob(); openCTFiles([new File([blob], f.name)], f.note || f.name); } catch (e) { toast('Не вдалося завантажити КТ'); }
 }
 
+// велике фото -> JPEG ≤ 45 МБ, якість висока
+async function shrinkImage(file) {
+  try {
+    const bmp = await createImageBitmap(file);
+    for (const [maxSide, q] of [[10000, .93], [8000, .9], [6000, .88], [4500, .85]]) {
+      const k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height)), w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+      const cv = new OffscreenCanvas(w, h); cv.getContext('2d').drawImage(bmp, 0, 0, w, h);
+      const blob = await cv.convertToBlob({ type: 'image/jpeg', quality: q });
+      if (blob.size < 45 * 1048576) return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+    }
+  } catch (e) { console.error(e); }
+  return null;
+}
 async function uploadFiles(cat, list) {
   const p = P(); if (!p || !list?.length) return;
+  if (cat === 'ct') return uploadCT(p, list);
   p.files = p.files || [];
   let ok = 0;
-  for (const file of list) {
-    if (file.size > MAX_MB * 1048576) { if (cat === 'ct') { toast(`«${file.name}» більше ${MAX_MB} МБ: зберегти поки не можна, відкриваю для перегляду`); openCTFiles([file], file.name); } else toast(`«${file.name}» більше ${MAX_MB} МБ, поки що не завантажується`); continue; }
+  for (let file of list) {
+    const lim = CAT_MB[cat] || MAX_MB;
+    if (file.size > lim * 1048576) { toast(`«${file.name}» більше ${lim} МБ, такий файл не завантажується`); continue; }
+    if (file.size > 45 * 1048576) { if (!/\.(jpe?g|png|webp|heic|heif|tiff?)$/i.test(file.name)) { toast(`«${file.name}» більше ${MAX_MB} МБ, такий файл поки не завантажується`); continue; }
+      go({ uploading: file.name + ' (стискаю)' }); const small = await shrinkImage(file); if (!small) { toast(`Не вдалося стиснути «${file.name}»`); continue; } file = small; }
     const safe = file.name.replace(/[^\w.\-]+/g, '_');
     const path = `${p.id}/${cat}/${Date.now()}-${safe}`;
     go({ uploading: file.name });
@@ -528,7 +581,8 @@ async function uploadFiles(cat, list) {
 
 async function deleteFile(path) {
   const p = P();
-  if (!S.demo) { const { error } = await sb.storage.from(BUCKET).remove([path]); if (error) return toast('Не вдалося видалити: ' + error.message); }
+  const f0 = p.files.find(f => f.path === path), all = f0?.series ? f0.parts.map(n => path + '/' + n) : [path];
+  if (!S.demo) for (let k = 0; k < all.length; k += 500) { const { error } = await sb.storage.from(BUCKET).remove(all.slice(k, k + 500)); if (error) return toast('Не вдалося видалити: ' + error.message); }
   p.files = p.files.filter(f => f.path !== path); delete urls[path];
   persist(p, true); go({ modal: null }); toast('Файл видалено');
 }
@@ -648,7 +702,10 @@ function tChart(p) {
 
 function tPlans(p) {
   const tots = p.plans.map(sum), mx = Math.max(...tots, 1);
-  return `<div class="row" style="justify-content:space-between;margin-top:16px"><p class="muted" style="margin:0">Три варіанти поруч. Ціни приблизні.</p><div class="row"><label for="ps" style="margin:0">Прайс:</label><select id="ps" style="width:auto">${PRICE.map((x, i) => `<option value="${i}">${esc(x[0])} · ${rub(x[1])}</option>`).join('')}</select></div></div>
+  return `<div class="ai-plan"><div class="ai-plan-h"><h3>Помічник плану</h3><span class="tag">Скоро</span></div>
+<label for="signs">Скарги та ознаки, ваші припущення</label><textarea id="signs" data-f="signs" placeholder="Наприклад: біль у СНЩС, ознаки бруксизму, патологічне стирання, відсутнє іклове ведення, відсутні зуби 36, 46">${esc(p.signs || '')}</textarea>
+<div class="row" style="margin-top:10px"><button class="p" disabled title="Скоро">Запропонувати план у 3 варіантах</button><span class="small muted">Помічник складе чернетку з урахуванням формули, знімків і ваших ознак. Ви її поправите. Це підказка, не діагноз.</span></div></div>
+<div class="row" style="justify-content:space-between;margin-top:16px"><p class="muted" style="margin:0">Три варіанти поруч. Ціни приблизні.</p><div class="row"><label for="ps" style="margin:0">Прайс:</label><select id="ps" style="width:auto">${PRICE.map((x, i) => `<option value="${i}">${esc(x[0])} · ${rub(x[1])}</option>`).join('')}</select></div></div>
 <div class="plans">${p.plans.map((pl, v) => `<div class="plan ${p.rec === v ? 'rec' : ''}"><header><div class="row" style="justify-content:space-between"><h3>${VN[v]}</h3>${p.rec === v ? '<span class="tag ok">Рекомендуємо</span>' : `<button class="g small" data-rec="${v}">Зробити рекомендованим</button>`}</div>
 <div class="small muted">${VD[v]}</div><div class="tot">${rub(tots[v])}</div><div class="meter"><i style="width:${tots[v] / mx * 100}%"></i></div></header>
 <ul>${pl.length ? pl.map((x, i) => `<li><span class="muted" style="width:30px">${x[0] || '—'}</span><span>${esc(x[1])}</span><span class="pr">${rub(x[2])}</span><button class="g d" data-rm="${v}:${i}" aria-label="Прибрати">×</button></li>`).join('') : '<li class="muted">Порожньо. Додайте з прайсу або із зубної формули.</li>'}</ul>
@@ -659,19 +716,43 @@ ${p.chosen != null ? `<div class="note">Пацієнт обрав «${VN[p.chose
 
 function patientView(p, inDoc) {
   const tots = p.plans.map(sum);
-  return `<div class="phone" style="${inDoc ? 'border:1px solid var(--line);border-radius:24px;margin-top:16px' : ''}">
-<div class="small muted">Вітаємо, ${esc(p.name.split(' ')[1] || p.name)}</div><h2 style="margin-top:4px">Ваш план лікування</h2>
-<div class="pcard"><b>Що ми знайшли</b><p class="small" style="margin:6px 0 0">${esc(p.complaint || '—')}</p>
-<div class="ba"><div>Зараз<br>фото з'явиться пізніше</div><div>Після<br>з'явиться пізніше</div></div></div>
-<h3 style="margin-top:18px">Оберіть варіант</h3>
-${p.plans.map((pl, v) => `<div class="pv ${S.pvar === v ? 'on' : ''}" data-pv="${v}" role="button" tabindex="0"><div class="row" style="justify-content:space-between"><b>${VN[v]}</b>${p.rec === v ? '<span class="tag ok">Лікар рекомендує</span>' : ''}</div><div class="small muted">${VD[v]}</div>
-<div class="row" style="margin-top:8px;justify-content:space-between"><span style="font:700 20px 'Space Grotesk'">${rub(tots[v])}</span><span class="small muted">${p.months[v]} міс. · ${p.visits[v]} візитів</span></div>
-${S.pvar === v ? `<ul class="steps">${pl.map(x => `<li><i></i><span>${esc(x[1])}${x[0] ? ` (зуб ${x[0]})` : ''}</span></li>`).join('')}</ul>` : ''}</div>`).join('')}
-${p.chosen != null ? `<div class="pcard" style="background:var(--mist)">Ви обрали «${VN[p.chosen]}». Клініка зв'яжеться з вами.</div>` : `<button class="p" style="width:100%;margin-top:14px" data-a="choose" ${inDoc ? 'disabled title="Обирає сам пацієнт"' : ''}>Обрати «${VN[S.pvar]}»</button>`}
-<div class="pcard"><b>Найближчий візит</b><div>${esc(p.next)}${p.doctor ? ', ' + esc(p.doctor) : ''}</div></div>
-<p class="small muted">Ціни та терміни приблизні.</p></div>`;
+  queueMicrotask(() => loadUrls(p));
+  const first = esc(p.name.split(' ')[1] || p.name);
+  const faces = (p.files || []).filter(f => f.cat === 'face' && isImg(f));
+  const ph = (f, lbl) => f && urls[f.path] ? `<figure class="pp-ph"><img src="${urls[f.path]}" alt=""><figcaption>${esc(f.note || lbl)}</figcaption></figure>` : `<figure class="pp-ph ph"><span>${lbl}</span><figcaption>Фото з'явиться після візиту</figcaption></figure>`;
+  // що знайдено: з зубної формули
+  const byF = {}; Object.entries(p.teeth || {}).forEach(([n, t]) => (t.find || []).forEach(k => { if (FK(k) && !['ph', 'g0'].includes(k)) (byF[k] = byF[k] || []).push(n); }));
+  const found = Object.entries(byF);
+  const after = v => `<div class="pp-after ph"><span>Як буде після</span><small>Візуалізація «${VN[v]}» з'явиться пізніше</small></div>`;
+  const nowImg = faces[0] && urls[faces[0].path] ? `<img src="${urls[faces[0].path]}" alt="">` : '<span>Зараз</span>';
+  return `<div class="pp ${inDoc ? 'in-doc' : ''}">
+<section class="pp-hero"><div><div class="small muted">Вітаємо, ${first}</div><h2>Ваш план лікування</h2><p class="muted">${p.doctor ? `Лікар: ${esc(p.doctor)} · ` : ''}Найближчий візит: ${esc(p.next || '—')}</p></div>
+<div class="pp-kpis"><div><b>${p.plans.filter(x => x.length).length || 3}</b><span>варіанти на вибір</span></div><div><b>${found.length}</b><span>знахідок</span></div><div><b>${rub(Math.min(...tots.filter(Boolean), Infinity) === Infinity ? 0 : Math.min(...tots.filter(Boolean)))}</b><span>від</span></div></div></section>
+
+<section class="pp-sec"><h3>Ваша посмішка зараз</h3><div class="pp-photos">${['Анфас', 'Посмішка', 'Профіль', 'Зуби зблизька'].map((l, i) => ph(faces[i], l)).join('')}</div></section>
+
+<section class="pp-sec pp-2"><div><h3>Що ми знайшли</h3>${p.complaint ? `<p><b>Ваша скарга:</b> ${esc(p.complaint)}</p>` : ''}
+${found.length ? `<ul class="pp-found">${found.map(([k, ns]) => `<li><i style="background:${FK(k)[2]}"></i><span>${FK(k)[1]}</span><span class="muted">зуб${ns.length > 1 ? 'и' : ''} ${ns.join(', ')}</span></li>`).join('')}</ul>` : '<p class="muted">Лікар ще заповнює зубну формулу.</p>'}
+<div class="pp-ph-txt">Тут буде пояснення простими словами: що це означає і чому важливо лікувати.</div></div>
+<div class="pp-ai"><span class="tag">Скоро</span><h3>Рекомендації</h3><p class="muted">Помічник проаналізує ваші фото, знімки та формулу і запропонує, що варто зробити: наприклад, реставрацію або інший варіант. Ви зможете обрати, що вам ближче.</p><p class="small muted">Це підказка, не діагноз. Остаточне рішення ухвалює лікар.</p></div></section>
+
+<section class="pp-sec"><h3>Оберіть варіант</h3><p class="muted" style="margin-top:4px">Порівняйте, як виглядатиме результат, скільки коштує і скільки триває.</p>
+<div class="pp-plans">${p.plans.map((pl, v) => `<div class="pp-plan ${S.pvar === v ? 'on' : ''}" data-pv="${v}" role="button" tabindex="0">
+<div class="row" style="justify-content:space-between"><h3>${VN[v]}</h3>${p.rec === v ? '<span class="tag ok">Лікар рекомендує</span>' : ''}</div>
+<div class="small muted">${VD[v]}</div>
+<div class="pp-ba"><div class="pp-now">${nowImg}</div>${after(v)}</div>
+<div class="pp-price">${rub(tots[v])}</div><div class="small muted">${p.months[v]} міс. · ${p.visits[v]} візитів</div>
+<ul class="steps">${pl.length ? pl.map(x => `<li><i></i><span>${esc(x[1])}${x[0] ? ` (зуб ${x[0]})` : ''}</span></li>`).join('') : '<li class="muted">Лікар ще складає цей варіант</li>'}</ul></div>`).join('')}</div>
+${p.chosen != null ? `<div class="pcard" style="background:var(--mist)">Ви обрали «${VN[p.chosen]}». Клініка зв'яжеться з вами.</div>` : `<button class="p pp-choose" data-a="choose" ${inDoc ? 'disabled title="Обирає сам пацієнт"' : ''}>Обрати «${VN[S.pvar]}»</button>`}</section>
+
+<section class="pp-sec pp-3">
+<div class="pp-box"><h3>Етапи і візити</h3><div class="pp-ph-txt">Графік візитів за обраним варіантом з'явиться тут.</div></div>
+<div class="pp-box"><h3>Оплата</h3><div class="pp-ph-txt">Вартість по етапах, можливість оплати частинами.</div></div>
+<div class="pp-box"><h3>Гарантія і догляд</h3><div class="pp-ph-txt">Гарантія на роботи та поради з догляду після лікування.</div></div>
+</section>
+<p class="small muted">Ціни та терміни приблизні. Остаточний план узгоджується з лікарем.</p></div>`;
 }
-const tPrev = p => `<p class="muted" style="margin-top:16px">Так пацієнт побачить план на телефоні після входу.</p>` + patientView(p, true);
+const tPrev = p => `<p class="muted" style="margin-top:16px">Так пацієнт побачить свій план після входу (на комп'ютері і на телефоні). Сірі блоки є заготовками.</p>` + patientView(p, true);
 
 function vPatientHome() {
   if (S.loading) return top() + '<div class="center"><p class="muted">Завантаження…</p></div>';

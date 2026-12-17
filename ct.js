@@ -6,7 +6,8 @@ const u16 = (v, o) => v.getUint16(o, true), u32 = (v, o) => v.getUint32(o, true)
 const u64 = (v, o) => Number(v.getBigUint64(o, true));
 async function rd(blob, a, b) { return new DataView(await blob.slice(a, b).arrayBuffer()); }
 
-async function zipEntries(blob) {
+export async function isZip(f) { if (/\.zip$/i.test(f.name || '')) return true; const s = new DataView(await f.slice(0, 4).arrayBuffer()); return s.byteLength === 4 && u32(s, 0) === 0x04034b50; }
+export async function zipEntries(blob) {
   const tailLen = Math.min(blob.size, 66000), tailStart = blob.size - tailLen;
   const t = await rd(blob, tailStart, blob.size);
   let e = -1;
@@ -32,7 +33,7 @@ async function zipEntries(blob) {
   }
   return out;
 }
-async function zipRead(blob, en) {
+export async function zipRead(blob, en) {
   const h = await rd(blob, en.off, en.off + 30);
   const start = en.off + 30 + u16(h, 26) + u16(h, 28);
   const raw = blob.slice(start, start + en.csize);
@@ -111,6 +112,7 @@ export async function loadVolume(sources, onProgress) {
   // sources: масив File/Blob; ZIP розпаковуємо
   const items = [];
   for (const f of sources) {
+    if (f.url) { items.push({ name: f.name, size: f.size, read: async () => new Uint8Array(await (await fetch(f.url)).arrayBuffer()) }); continue; }
     const name = f.name || '';
     let isZip = /\.zip$/i.test(name);
     if (!isZip) { const sig = new DataView(await f.slice(0, 4).arrayBuffer()); isZip = sig.byteLength === 4 && u32(sig, 0) === 0x04034b50; }
