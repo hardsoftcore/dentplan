@@ -130,23 +130,35 @@ function top() {
   return `${S.demo ? '<div class="demo">Демо-режим: дані вигадані й не зберігаються</div>' : ''}<div class="bar"><div class="logo"><i></i>Dentplan</div><span class="sp"></span><span class="small muted">${who}</span><button class="g" data-a="logout">Вийти</button></div>`;
 }
 
+const initials = p => esc(p.name.split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join(''));
+const facePhoto = p => (p.files || []).find(f => f.cat === 'face' && isImg(f)) || (p.files || []).find(f => f.cat === 'intra' && isImg(f));
+const avatar = (p, cls = '') => { const f = facePhoto(p); return `<div class="av ${cls}">${f && urls[f.path] ? `<img src="${urls[f.path]}" alt="">` : initials(p)}</div>`; };
+async function loadAvatars() {
+  const need = S.pts.map(facePhoto).filter(f => f && !urls[f.path]);
+  if (!need.length || S.demo) return;
+  await ensureUrls(need); if (S.view === 'list' || S.pid) render();
+}
+
 function vList() {
   const q = S.q.toLowerCase(); const r = S.pts.filter(p => !q || p.name.toLowerCase().includes(q) || p.phone.includes(q));
-  return top() + `<div class="wrap"><div class="row" style="justify-content:space-between"><h1>Пацієнти</h1><button class="p" data-a="newp">+ Новий пацієнт</button></div>
-<div style="margin:16px 0;max-width:420px"><input id="q" placeholder="Пошук за ім'ям або телефоном" value="${esc(S.q)}"></div>
-${S.loading ? '<p class="muted">Завантаження…</p>' : r.length ? `<table><thead><tr><th>Пацієнт</th><th>Вік</th><th>Статус</th><th>Наступний візит</th><th>Увага</th></tr></thead><tbody>
-${r.map(p => `<tr class="click" data-open="${p.id}"><td><b>${esc(p.name)}</b><div class="small muted">${esc(p.phone)}</div></td><td>${age(p.by)}</td><td><span class="tag ${p.chosen != null ? 'ok' : ''}">${p.chosen != null ? 'Обрано «' + VN[p.chosen] + '»' : esc(p.status)}</span></td><td>${esc(p.next)}</td><td>${p.allergy ? `<span class="tag a">Алергія: ${esc(p.allergy)}</span>` : ''}</td></tr>`).join('')}
-</tbody></table>` : '<p class="muted">Пацієнтів поки немає. Натисніть «Новий пацієнт».</p>'}</div>`;
+  queueMicrotask(loadAvatars);
+  return top() + `<div class="wrap"><div class="list-h"><div><h1>Пацієнти</h1><p class="muted" style="margin:6px 0 0">${S.pts.length} у вашому списку</p></div><button class="p" data-a="newp">+ Новий пацієнт</button></div>
+<div class="search"><input id="q" placeholder="Пошук за ім'ям або телефоном" value="${esc(S.q)}"></div>
+${S.loading ? '<p class="muted">Завантаження…</p>' : r.length ? `<div class="pcards">${r.map(p => `<button class="pcard2" data-open="${p.id}">
+<div class="pc-top">${avatar(p)}<div class="pc-name"><b>${esc(p.name)}</b><span class="small muted">${[p.by ? age(p.by) + ' р.' : '', p.phone].filter(Boolean).map(esc).join(' · ')}</span></div></div>
+<div class="pc-meta"><div><span class="small muted">Наступний візит</span><div>${esc(p.next || '—')}</div></div><span class="tag ${p.chosen != null ? 'ok' : ''}">${p.chosen != null ? 'Обрано «' + VN[p.chosen] + '»' : esc(p.status)}</span></div>
+${p.allergy ? `<div class="pc-warn">⚠ Алергія: ${esc(p.allergy)}</div>` : ''}</button>`).join('')}</div>` : `<div class="empty"><h3>${S.q ? 'Нічого не знайдено' : 'Пацієнтів поки немає'}</h3><p class="muted">${S.q ? 'Спробуйте інше ім\'я або телефон.' : 'Натисніть «Новий пацієнт», щоб створити першу картку.'}</p></div>`}</div>`;
 }
 
 function vPatient() {
   const p = P(); if (!p) return vList();
-  const T = [['card', 'Картка'], ['chart', 'Зубна формула'], ['plans', 'Плани лікування'], ['files', `Файли (${(p.files || []).length})`], ['preview', 'Як бачить пацієнт']];
-  return top() + `<div class="wrap"><button class="g" data-a="back">← Усі пацієнти</button>
-<div class="ph"><div class="av">${esc(p.name.split(' ').slice(0, 2).map(w => w[0]).join(''))}</div><div style="flex:1"><h1>${esc(p.name)}</h1><div class="muted">${p.by ? age(p.by) + ' р. · ' : ''}${esc(p.sex)} · ${esc(p.phone)}</div></div>
-${p.allergy ? `<div class="alert">⚠ Алергія: ${esc(p.allergy)}</div>` : ''}${p.meds ? `<div class="alert" style="background:var(--soft);color:var(--ink)">Приймає: ${esc(p.meds)}</div>` : ''}</div>
-<div class="tabs">${T.map(([k, n]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
-${({ card: tCard, files: tFiles, chart: tChart, plans: tPlans, preview: tPrev })[S.tab](p)}</div>`;
+  queueMicrotask(loadAvatars);
+  const nf = (p.files || []).length;
+  const T = [['card', 'Картка'], ['chart', 'Зубна формула'], ['plans', 'Плани лікування'], ['files', 'Файли' + (nf ? ` <span class="cnt">${nf}</span>` : '')], ['preview', 'Як бачить пацієнт']];
+  return top() + `<div class="pstrip"><div class="pstrip-in">${avatar(p, 'sm')}<div class="ps-name"><b>${esc(p.name)}</b><span class="small muted">${[p.by ? age(p.by) + ' р.' : '', p.sex, p.phone].filter(Boolean).map(esc).join(' · ')}</span></div>
+<span class="sp"></span>${p.allergy ? `<span class="chip warn">⚠ Алергія: ${esc(p.allergy)}</span>` : ''}${p.meds ? `<span class="chip">Приймає: ${esc(p.meds)}</span>` : ''}</div></div>
+<div class="playout"><nav class="pnav"><button class="g pback" data-a="back">← Усі пацієнти</button>${T.map(([k, n]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${n}</button>`).join('')}</nav>
+<main class="pmain">${({ card: tCard, files: tFiles, chart: tChart, plans: tPlans, preview: tPrev })[S.tab](p)}</main></div>`;
 }
 
 const F = (k, l, t = 'text', ph = '') => `<div><label for="f_${k}">${l}</label><input id="f_${k}" data-f="${k}" type="${t}" value="${esc(P()[k])}" placeholder="${ph}"></div>`;
