@@ -215,3 +215,6 @@ button.ft-prev:not(:disabled):hover .ft-ext{color:var(--acc)}
 .prof-ph em{position:absolute;inset:auto 0 0;background:#0009;color:#fff;font:500 11px Inter,sans-serif;text-align:center;padding:5px 0;opacity:0;transition:opacity .15s;font-style:normal}
 .prof-ph:hover em{opacity:1}
 @media(max-width:600px){.me-t{display:none}.me{padding:2px}}
+.tooth .marks{display:flex;gap:2px;height:6px}.tooth .marks i{width:6px;height:6px;border-radius:1px}
+.legend i.sq{border-radius:2px}
+.pill .mk{width:8px;height:8px;border-radius:2px;margin-right:6px;display:inline-block}

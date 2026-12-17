@@ -19,6 +19,7 @@ if (CONFIGURED) {
 // ---------- справочники ----------
 const STAT = { ok: ['Здоровий', 'light-dark(#e3e5e8,#2a3430)'], car: ['Карієс', '#e59a00'], fil: ['Пломба', '#3b82f6'], cr: ['Коронка', '#8b5cf6'], endo: ['Канали', '#ec4899'], miss: ['Немає зуба', '#0b0b10'], imp: ['Імплант', '#0e8f87'], tx: ['Потрібне лікування', '#d93b2b'] };
 const PRICE = [['Консультація, діагностика', 800], ['Професійна гігієна', 1500], ['Лікування карієсу', 2000], ['Лікування каналів', 4500], ['Видалення зуба', 1200], ['Імплант під ключ', 25000], ['Синус-ліфтинг', 15000], ['Коронка металокераміка', 6000], ['Коронка цирконій', 10000], ['Вініри E.max', 12000], ['Брекети метал, 1 щелепа', 25000], ['Брекети кераміка, 1 щелепа', 35000], ['Елайнери, курс', 90000], ['Ретейнер', 3000], ['Відбілювання', 6000]];
+const TMARK = [['calc', 'Зубний камінь', '#8d6e3f'], ['rec', 'Рецесія', '#c2185b'], ['imp', 'Імплант', '#0e8f87'], ['ven', 'Фасетка', '#5b7cfa']];
 const TPROC = ['Лікування карієсу', 'Пломба', 'Реставрація', 'Лікування каналів', 'Коронка', 'Видалення', 'Імплант'];
 const VN = ['Базовий', 'Оптимальний', 'Покращений'];
 const VD = ['Вирішує головну проблему, бюджетні матеріали', 'Баланс ціни, терміну та естетики', 'Найкращі матеріали та естетика, швидше'];
@@ -488,14 +489,14 @@ async function deleteFile(path) {
 
 function tChart(p) {
   const s = S.sel, t = s && p.teeth[s];
-  const tooth = n => { const x = p.teeth[n]; return `<button class="tooth ${S.sel == n ? 'sel' : ''} ${x.s !== 'ok' ? 'has' : ''}" data-tooth="${n}" title="${n}: ${STAT[x.s][0]}"><b>${n}</b><span class="dot" style="${x.s !== 'ok' ? `background:${STAT[x.s][1]}` : ''}"></span>${(x.need || []).length ? `<span class="need" title="${esc(x.need.join(', '))}">${x.need.length}</span>` : ''}</button>`; };
+  const tooth = n => { const x = p.teeth[n]; return `<button class="tooth ${S.sel == n ? 'sel' : ''} ${x.s !== 'ok' ? 'has' : ''}" data-tooth="${n}" title="${n}: ${STAT[x.s][0]}"><b>${n}</b><span class="dot" style="${x.s !== 'ok' ? `background:${STAT[x.s][1]}` : ''}"></span>${(x.marks || []).length ? `<span class="marks">${x.marks.map(k => { const m = TMARK.find(z => z[0] === k); return m ? `<i style="background:${m[2]}" title="${m[1]}"></i>` : ''; }).join('')}</span>` : ''}${(x.need || []).length ? `<span class="need" title="${esc(x.need.join(', '))}">${x.need.length}</span>` : ''}</button>`; };
   const w8 = n => !!(p.wisdom === true || (p.w8 || {})[n]);
   const any8 = [18, 28, 38, 48].some(w8);
   const half = list => list.map(n => n % 10 !== 8 ? tooth(n) : w8(n) ? tooth(n) : any8 ? '<div></div>' : '').join('');
   const row = list => `<div class="jaw-half">${half(list.slice(0, 8))}</div><div class="jaw-mid"></div><div class="jaw-half">${half(list.slice(8))}</div>`;
   const cnt = list => list.filter(n => n % 10 !== 8 || w8(n)).length;
   const n8 = any8 ? 8 : 7;
-  const used = Object.keys(STAT).filter(k => k !== 'ok');
+  const used = Object.keys(STAT).filter(k => k !== 'ok' && k !== 'imp');
   return `<div class="chart-wrap"><div class="chart">
 <div class="chart-h"><h3>Зубна формула</h3><span class="muted small">${cnt(UPPER) + cnt(LOWER)} зубів</span></div>
 <div class="jaw-lbl">Верхня щелепа</div>
@@ -503,12 +504,13 @@ function tChart(p) {
 <div class="jaw lo" style="--n:${n8}">${row(LOWER)}</div>
 <div class="jaw-lbl">Нижня щелепа</div>
 <div class="chart-foot">
-<div class="legend">${used.map(k => `<span><i style="background:${STAT[k][1]}"></i>${STAT[k][0]}</span>`).join('')}</div>
+<div class="legend">${used.map(k => `<span><i style="background:${STAT[k][1]}"></i>${STAT[k][0]}</span>`).join('')}${TMARK.map(([, n, c]) => `<span><i class="sq" style="background:${c}"></i>${n}</span>`).join('')}</div>
 <div class="w8"><span class="muted">Зуби мудрості</span>${[18, 28, 38, 48].map(n => `<label class="pill ${w8(n) ? 'on' : ''}"><input type="checkbox" data-w8="${n}" ${w8(n) ? 'checked' : ''} hidden>${n}</label>`).join('')}</div>
 </div></div>
 <aside class="tpanel">${t ? `<h3>Зуб ${s}</h3>
 <div><label for="ts">Стан</label><select id="ts">${Object.entries(STAT).map(([k, [n]]) => `<option value="${k}" ${t.s === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
 <div><label for="tn">Нотатка лікаря</label><textarea id="tn">${esc(t.n)}</textarea></div>
+<div><label>Позначити</label><div class="procs">${TMARK.map(([k, n, c]) => `<label class="pill ${(t.marks || []).includes(k) ? 'on' : ''}"><input type="checkbox" data-mark="${k}" ${(t.marks || []).includes(k) ? 'checked' : ''} hidden><i class="mk" style="background:${c}"></i>${n}</label>`).join('')}</div></div>
 <div><label>Що потрібно зробити</label><div class="procs">${TPROC.map(x => `<label class="pill ${(t.need || []).includes(x) ? 'on' : ''}"><input type="checkbox" data-need="${esc(x)}" ${(t.need || []).includes(x) ? 'checked' : ''} hidden>${x}</label>`).join('')}</div><p class="small muted" style="margin:8px 0 0">Попередній список, уточнимо з лікарем.</p></div>` : '<h3>Оберіть зуб</h3><p class="muted" style="margin:0">Натисніть на зуб, щоб вказати стан і додати лікування в план.</p>'}</aside></div>`;
 }
 
@@ -641,6 +643,7 @@ app.addEventListener('input', e => {
   if (!p) return;
   if (t.dataset.f) { p[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? +t.value : t.value; return persist(p); }
   if (t.dataset.fnote) { const f = p.files.find(x => x.path === t.dataset.fnote); if (f) { f.note = t.value; persist(p); } return; }
+  if (t.dataset.mark) { const tt = p.teeth[S.sel]; const set = new Set(tt.marks || []); t.checked ? set.add(t.dataset.mark) : set.delete(t.dataset.mark); tt.marks = TMARK.map(m => m[0]).filter(k => set.has(k)); persist(p); return go({}); }
   if (t.dataset.need) { const tt = p.teeth[S.sel]; const set = new Set(tt.need || []); t.checked ? set.add(t.dataset.need) : set.delete(t.dataset.need); tt.need = TPROC.filter(x => set.has(x)); persist(p); return go({}); }
   if (t.dataset.w8) { const n = +t.dataset.w8; if (p.wisdom === true) p.w8 = { 18: true, 28: true, 38: true, 48: true }; p.wisdom = false; p.w8 = { ...(p.w8 || {}), [n]: t.checked }; if (!t.checked && S.sel === n) S.sel = null; persist(p); return go({}); }
   if (t.id === 'ts') { p.teeth[S.sel].s = t.value; persist(p); return go({}); }
