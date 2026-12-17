@@ -15,7 +15,7 @@ input,select,textarea{border:1px solid var(--line);border-radius:8px;padding:9px
 textarea{min-height:70px;resize:vertical}
 label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 .bar{display:flex;align-items:center;gap:12px;padding:10px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.logo{font-family:"Space Grotesk";font-weight:700;font-size:18px;display:flex;gap:8px;align-items:center}
+.logo{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;font-size:18px;display:flex;gap:8px;align-items:center}
 .logo i{width:22px;height:22px;border-radius:6px;background:var(--acc);display:inline-block}
 .sp{flex:1}
 .wrap{max-width:1240px;margin:0 auto;padding:20px}
@@ -40,7 +40,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .tag.a{background:var(--warnbg);color:var(--warn)}.tag.ok{background:var(--mist);color:var(--acc)}
 /* patient */
 .ph{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:18px 0}
-.av{width:56px;height:56px;border-radius:50%;background:var(--mist);color:var(--acc);display:grid;place-items:center;font:700 20px "Space Grotesk"}
+.av{width:56px;height:56px;border-radius:50%;background:var(--mist);color:var(--acc);display:grid;place-items:center;font:700 20px "Space Grotesk",Inter,sans-serif}
 .alert{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:8px 12px;font-size:14px;font-weight:500}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
 .tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;white-space:nowrap;color:var(--mute)}
@@ -54,7 +54,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .jaw{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px}
 .tooth{border:1px solid var(--line);border-radius:8px 8px 14px 14px;padding:6px 0 4px;text-align:center;background:var(--bg);min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;font-size:12px}
 .jaw.lo .tooth{border-radius:14px 14px 8px 8px}
-.tooth b{font:600 13px "Space Grotesk"}
+.tooth b{font:600 13px "Space Grotesk",Inter,sans-serif}
 .tooth .dot{width:60%;height:18px;border-radius:5px}
 .tooth.sel{outline:2px solid var(--ink)}
 .tooth.ml{margin-right:6px}
@@ -68,7 +68,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .plan{border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;overflow:hidden}
 .plan header{padding:16px;border-bottom:1px solid var(--line)}
 .plan.rec{border:2px solid var(--acc)}.plan.rec header{background:var(--mist)}
-.plan .tot{font:700 28px "Space Grotesk";margin-top:6px}
+.plan .tot{font:700 28px "Space Grotesk",Inter,sans-serif;margin-top:6px}
 .plan ul{list-style:none;margin:0;padding:8px 16px;flex:1}
 .plan li{display:flex;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px;align-items:baseline}
 .plan li .pr{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -93,3 +93,16 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .note{background:var(--soft);border-radius:10px;padding:10px 14px;font-size:13px;color:var(--mute);margin-top:14px}
 .center{min-height:70vh;display:grid;place-items:center;text-align:center;padding:24px}
 @media(max-width:600px){table{font-size:13px}.wrap{padding:14px}.bar{padding:10px 14px}}
+/* files */
+.ftypes{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:12px}
+.ft{border:1px dashed var(--line);border-radius:12px;padding:14px;background:var(--soft);display:flex;flex-direction:column;gap:3px;min-height:130px;cursor:pointer;color:var(--ink);font-size:15px;margin:0}
+.ft b{font-family:"Space Grotesk",Inter,sans-serif;font-size:16px}.ft:hover,.ft.drag{border-color:var(--acc);background:var(--mist)}
+.ft .acc{color:var(--acc);font-weight:600;margin-left:6px}
+.flist{display:grid;gap:10px}
+.frow{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.frow:last-child{border:0;padding:0}
+a.thumb{width:56px;height:56px;flex:none;overflow:hidden;text-decoration:none;font-weight:600}
+a.thumb img{width:100%;height:100%;object-fit:cover}
+.fnote{margin-top:6px;padding:6px 8px;font-size:14px}
+a.btn{display:inline-flex;align-items:center;min-height:40px;padding:9px 14px;border-radius:8px;color:var(--ink);text-decoration:none}
+a.btn:hover{background:var(--soft)}

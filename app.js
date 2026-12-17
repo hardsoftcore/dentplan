@@ -28,7 +28,7 @@ const LOWER = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
 const ADULT_TEETH = [...UPPER, ...LOWER];
 const mkTeeth = (o = {}) => { const t = {}; for (const n of ADULT_TEETH) t[n] = { s: 'ok', n: '' }; return Object.assign(t, o); };
 
-const blankPatient = () => ({ name: 'Новий пацієнт', by: '', sex: 'Ж', phone: '', email: '', addr: '', complaint: '', hist: '', meds: '', allergy: '', chronic: '', habits: '', preg: false, smoke: false, cons1: false, cons2: false, cons3: false, doctor: '', status: 'Новий', next: '—', wisdom: false, teeth: mkTeeth(), plans: [[], [], []], months: [12, 12, 12], visits: [10, 10, 10], rec: 1, chosen: null });
+const blankPatient = () => ({ name: 'Новий пацієнт', by: '', sex: 'Ж', phone: '', email: '', addr: '', complaint: '', hist: '', meds: '', allergy: '', chronic: '', habits: '', preg: false, smoke: false, cons1: false, cons2: false, cons3: false, doctor: '', status: 'Новий', next: '—', wisdom: false, files: [], teeth: mkTeeth(), plans: [[], [], []], months: [12, 12, 12], visits: [10, 10, 10], rec: 1, chosen: null });
 
 // Выдуманные данные только для демо-режима.
 const DEMO = [
@@ -79,13 +79,13 @@ async function loadPatients() {
 }
 
 const timers = {};
-function persist(p) {
+function persist(p, now) {
   if (S.demo || !sb || S.role !== 'dr') return;
   clearTimeout(timers[p.id]);
   timers[p.id] = setTimeout(async () => {
     const { error } = await sb.from('patients').update(toRow(p)).eq('id', p.id);
     if (error) toast('Не збереглося: ' + error.message);
-  }, 600);
+  }, now ? 0 : 600);
 }
 
 async function createPatient() {
@@ -140,7 +140,7 @@ ${r.map(p => `<tr class="click" data-open="${p.id}"><td><b>${esc(p.name)}</b><di
 
 function vPatient() {
   const p = P(); if (!p) return vList();
-  const T = [['card', 'Картка'], ['chart', 'Зубна формула'], ['plans', 'Плани лікування'], ['files', 'Файли'], ['preview', 'Як бачить пацієнт']];
+  const T = [['card', 'Картка'], ['chart', 'Зубна формула'], ['plans', 'Плани лікування'], ['files', `Файли (${(p.files || []).length})`], ['preview', 'Як бачить пацієнт']];
   return top() + `<div class="wrap"><button class="g" data-a="back">← Усі пацієнти</button>
 <div class="ph"><div class="av">${esc(p.name.split(' ').slice(0, 2).map(w => w[0]).join(''))}</div><div style="flex:1"><h1>${esc(p.name)}</h1><div class="muted">${p.by ? age(p.by) + ' р. · ' : ''}${esc(p.sex)} · ${esc(p.phone)}</div></div>
 ${p.allergy ? `<div class="alert">⚠ Алергія: ${esc(p.allergy)}</div>` : ''}${p.meds ? `<div class="alert" style="background:var(--soft);color:var(--ink)">Приймає: ${esc(p.meds)}</div>` : ''}</div>
@@ -161,8 +161,74 @@ function tCard(p) {
 <div class="row" style="margin-top:16px;justify-content:space-between"><span class="small muted">Зміни зберігаються автоматично.</span><button class="g d" data-a="delp">Видалити пацієнта</button></div>`;
 }
 
-function tFiles() {
-  return `<div class="note">Завантаження фото, рентгену, КТ і сканів буде наступним кроком (потрібне файлове сховище). Зараз тут порожньо.</div>`;
+// ---------- файли ----------
+const BUCKET = 'patient-files';
+const MAX_MB = 50; // ліміт безкоштовного тарифу Supabase на один файл
+const FCATS = [
+  { k: 'face', n: 'Фото обличчя та посмішки', h: 'Анфас, профіль, посмішка, 3/4', fmt: 'JPG, PNG, HEIC', acc: 'image/*,.heic' },
+  { k: 'intra', n: 'Внутрішньоротові фото', h: 'Фронтально, бокові, оклюзійні верх і низ', fmt: 'JPG, PNG, HEIC', acc: 'image/*,.heic' },
+  { k: 'xray', n: 'Рентген, ОПТГ', h: 'Панорамний знімок, прицільні, ТРГ', fmt: 'JPG, PNG, DICOM (.dcm)', acc: 'image/*,.dcm,application/dicom' },
+  { k: 'ct', n: 'КТ (КЛКТ)', h: 'Серія DICOM, запакована в ZIP', fmt: 'ZIP, DICOM (.dcm)', acc: '.zip,.dcm,application/zip' },
+  { k: 'stl', n: 'Скани зубів', h: 'Верхня щелепа, нижня щелепа, прикус', fmt: 'STL, PLY, OBJ', acc: '.stl,.ply,.obj' },
+  { k: 'jaw', n: 'Рух щелепи', h: 'Записи датчика руху', fmt: 'формат уточнюється', acc: '' },
+  { k: 'docs', n: 'Документи', h: 'Згоди, аналізи, висновки інших лікарів', fmt: 'PDF, JPG', acc: '.pdf,image/*' },
+];
+const urls = {}; // шлях у сховищі -> тимчасове посилання
+const isImg = f => /\.(jpe?g|png|gif|webp)$/i.test(f.name);
+const mb = b => b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' КБ' : (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + ' МБ';
+const fdate = t => new Date(t).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+function tFiles(p) {
+  const files = p.files || [];
+  queueMicrotask(() => loadUrls(p));
+  return `<p class="muted" style="margin-top:16px">Натисніть на розділ або перетягніть на нього файли. Один файл до ${MAX_MB} МБ.</p>
+<div class="ftypes">${FCATS.map(c => { const n = files.filter(f => f.cat === c.k).length; return `<label class="ft" data-drop="${c.k}"><b>${c.n}</b><span class="small muted">${c.h}</span><span class="small muted">${c.fmt}</span><span class="small" style="margin-top:auto">${n ? `<span class="tag ok">файлів: ${n}</span>` : '<span class="tag">немає</span>'} <span class="acc">+ Завантажити</span></span><input type="file" multiple ${c.acc ? `accept="${c.acc}"` : ''} data-up="${c.k}" hidden></label>`; }).join('')}</div>
+${S.uploading ? `<div class="note">Завантажується: ${esc(S.uploading)}…</div>` : ''}
+${FCATS.filter(c => files.some(f => f.cat === c.k)).map(c => `<div class="sec"><h3>${c.n}</h3><div class="flist">${files.filter(f => f.cat === c.k).map(f => `<div class="frow">
+<a class="thumb" ${urls[f.path] ? `href="${urls[f.path]}" target="_blank" rel="noopener"` : ''}>${isImg(f) && urls[f.path] ? `<img src="${urls[f.path]}" alt="">` : esc(f.name.split('.').pop().toUpperCase().slice(0, 4))}</a>
+<div style="flex:1"><b>${esc(f.name)}</b><div class="small muted">${mb(f.size)} · ${fdate(f.at)}${f.by ? ' · ' + esc(f.by) : ''}</div>
+<input class="fnote" data-fnote="${esc(f.path)}" value="${esc(f.note || '')}" placeholder="Коментар, напр. «верхня щелепа» або «до лікування»"></div>
+<div class="row" style="gap:4px">${urls[f.path] ? `<a class="btn g" href="${urls[f.path]}" target="_blank" rel="noopener" download="${esc(f.name)}">Відкрити</a>` : ''}<button class="g d" data-fdel="${esc(f.path)}">Видалити</button></div></div>`).join('')}</div></div>`).join('')}
+<div class="note">Перегляд КТ і сканів у 3D, розбір записів руху щелепи будуть пізніше. Великі КТ (понад ${MAX_MB} МБ) теж пізніше: для них потрібне окреме сховище.</div>`;
+}
+
+async function loadUrls(p) {
+  const need = (p.files || []).filter(f => !urls[f.path]);
+  if (!need.length) return;
+  if (S.demo) return;
+  const { data } = await sb.storage.from(BUCKET).createSignedUrls(need.map(f => f.path), 3600);
+  let got = false;
+  for (const d of data || []) if (d.signedUrl) { urls[d.path] = d.signedUrl; got = true; }
+  if (got && S.tab === 'files' && P() === p) render();
+}
+
+async function uploadFiles(cat, list) {
+  const p = P(); if (!p || !list?.length) return;
+  p.files = p.files || [];
+  let ok = 0;
+  for (const file of list) {
+    if (file.size > MAX_MB * 1048576) { toast(`«${file.name}» більше ${MAX_MB} МБ, поки що не завантажується`); continue; }
+    const safe = file.name.replace(/[^\w.\-]+/g, '_');
+    const path = `${p.id}/${cat}/${Date.now()}-${safe}`;
+    go({ uploading: file.name });
+    if (S.demo) urls[path] = URL.createObjectURL(file);
+    else {
+      const { error } = await sb.storage.from(BUCKET).upload(path, file, { contentType: file.type || undefined });
+      if (error) { toast('Не вдалося завантажити: ' + error.message); continue; }
+    }
+    p.files.unshift({ cat, path, name: file.name, size: file.size, at: new Date().toISOString(), by: S.demo ? 'Демо' : S.user?.email, note: '' });
+    ok++;
+  }
+  persist(p, true);
+  go({ uploading: null });
+  if (ok) toast('Завантажено файлів: ' + ok);
+}
+
+async function deleteFile(path) {
+  const p = P();
+  if (!S.demo) { const { error } = await sb.storage.from(BUCKET).remove([path]); if (error) return toast('Не вдалося видалити: ' + error.message); }
+  p.files = p.files.filter(f => f.path !== path); delete urls[path];
+  persist(p, true); go({ modal: null }); toast('Файл видалено');
 }
 
 function tChart(p) {
@@ -258,7 +324,7 @@ app.addEventListener('submit', async e => {
 });
 
 app.addEventListener('click', async e => {
-  const b = e.target.closest('[data-a],[data-tab],[data-open],[data-tooth],[data-addt],[data-rec],[data-rm],[data-addp],[data-pv],#mb'); if (!b) return;
+  const b = e.target.closest('[data-a],[data-tab],[data-open],[data-tooth],[data-addt],[data-rec],[data-rm],[data-addp],[data-pv],[data-fdel],#mb'); if (!b) return;
   const d = b.dataset, p = P();
   if (b.id === 'mb' && e.target === b) return go({ modal: null });
   if (d.open) return go({ pid: +d.open, view: 'pt', tab: 'card', sel: null });
@@ -269,6 +335,7 @@ app.addEventListener('click', async e => {
   if (d.rm) { const [v, i] = d.rm.split(':'); p.plans[v].splice(i, 1); persist(p); return go({}); }
   if (d.addp) { const x = PRICE[$('#ps').value]; p.plans[+d.addp].push([S.sel || 0, x[0], x[1]]); persist(p); return go({}); }
   if (d.pv) return go({ pvar: +d.pv });
+  if (d.fdel) { const f = p.files.find(x => x.path === d.fdel); return go({ modal: `<h3>Видалити файл?</h3><p>${esc(f.name)}</p><p class="small muted">Файл буде видалено без можливості відновлення.</p><div class="row"><button class="p" style="background:var(--warn);border-color:var(--warn)" data-a="fdelok" data-path="${esc(f.path)}">Видалити</button><button data-a="close">Скасувати</button></div>` }); }
   switch (d.a) {
     case 'google': {
       go({ busy: true });
@@ -288,6 +355,7 @@ app.addEventListener('click', async e => {
     case 'newp': { const id = await createPatient(); if (id != null) go({ pid: id, view: 'pt', tab: 'card' }); return; }
     case 'delp': return go({ modal: `<h3>Видалити пацієнта?</h3><p>${esc(p.name)}</p><p class="small muted">Картка, формула та плани видаляться без можливості відновлення.</p><div class="row"><button class="p" style="background:var(--warn);border-color:var(--warn)" data-a="delok">Видалити</button><button data-a="close">Скасувати</button></div>` });
     case 'delok': return deletePatient(p.id);
+    case 'fdelok': return deleteFile(d.path);
     case 'close': return go({ modal: null });
     case 'choose': {
       if (!S.demo) { const { error } = await sb.rpc('choose_plan', { pid: p.id, variant: S.pvar }); if (error) return toast('Не збереглося: ' + error.message); }
@@ -301,13 +369,17 @@ app.addEventListener('input', e => {
   if (t.id === 'q') { S.q = t.value; const pos = t.selectionStart; render(); const q = $('#q'); q.focus(); q.setSelectionRange(pos, pos); return; }
   if (!p) return;
   if (t.dataset.f) { p[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? +t.value : t.value; return persist(p); }
+  if (t.dataset.fnote) { const f = p.files.find(x => x.path === t.dataset.fnote); if (f) { f.note = t.value; persist(p); } return; }
   if (t.id === 'wz') { p.wisdom = t.checked; if (!p.wisdom && S.sel % 10 === 8) S.sel = null; persist(p); return go({}); }
   if (t.id === 'ts') { p.teeth[S.sel].s = t.value; persist(p); return go({}); }
   if (t.id === 'tn') { p.teeth[S.sel].n = t.value; return persist(p); }
   if (t.dataset.mo) { p.months[+t.dataset.mo] = +t.value; return persist(p); }
   if (t.dataset.vi) { p.visits[+t.dataset.vi] = +t.value; return persist(p); }
 });
-app.addEventListener('change', e => { if (e.target.dataset.f === 'name') render(); });
+app.addEventListener('change', e => { if (e.target.dataset.f === 'name') render(); if (e.target.dataset.up) uploadFiles(e.target.dataset.up, [...e.target.files]); });
+app.addEventListener('dragover', e => { const z = e.target.closest('[data-drop]'); if (z) { e.preventDefault(); z.classList.add('drag'); } });
+app.addEventListener('dragleave', e => { e.target.closest?.('[data-drop]')?.classList.remove('drag'); });
+app.addEventListener('drop', e => { const z = e.target.closest('[data-drop]'); if (z) { e.preventDefault(); uploadFiles(z.dataset.drop, [...e.dataTransfer.files]); } });
 app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.pv) e.target.click(); if (e.key === 'Escape' && S.modal) go({ modal: null }); });
 
 loadSession();
