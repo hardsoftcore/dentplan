@@ -19,7 +19,7 @@ if (CONFIGURED) {
 // ---------- справочники ----------
 const STAT = { ok: ['Здоровий', 'light-dark(#e3e5e8,#2a3430)'], car: ['Карієс', '#e59a00'], fil: ['Пломба', '#3b82f6'], cr: ['Коронка', '#8b5cf6'], endo: ['Канали', '#ec4899'], miss: ['Немає зуба', '#0b0b10'], imp: ['Імплант', '#0e8f87'], tx: ['Потрібне лікування', '#d93b2b'] };
 const PRICE = [['Консультація, діагностика', 800], ['Професійна гігієна', 1500], ['Лікування карієсу', 2000], ['Лікування каналів', 4500], ['Видалення зуба', 1200], ['Імплант під ключ', 25000], ['Синус-ліфтинг', 15000], ['Коронка металокераміка', 6000], ['Коронка цирконій', 10000], ['Вініри E.max', 12000], ['Брекети метал, 1 щелепа', 25000], ['Брекети кераміка, 1 щелепа', 35000], ['Елайнери, курс', 90000], ['Ретейнер', 3000], ['Відбілювання', 6000]];
-const TMARK = [['calc', 'Зубний камінь', '#8d6e3f'], ['rec', 'Рецесія', '#c2185b'], ['imp', 'Імплант', '#0e8f87'], ['ven', 'Фасетка', '#5b7cfa']];
+const TMARK = [['calc', 'Зубний камінь', '#8d6e3f'], ['rec', 'Рецесія', '#c2185b'], ['imp', 'Імплант', '#0e8f87'], ['ven', 'Фасетка', '#5b7cfa'], ['crack', 'Тріщина / відлам', '#6d4c41'], ['wear', 'Стирання емалі', '#9e9d24'], ['mob', 'Рухомість зуба', '#ef6c00'], ['pock', 'Пародонтальна кишеня', '#ad1457'], ['ret', 'Ретенований зуб', '#455a64']];
 const TPROC = ['Лікування карієсу', 'Пломба', 'Реставрація', 'Лікування каналів', 'Коронка', 'Видалення', 'Імплант'];
 const VN = ['Базовий', 'Оптимальний', 'Покращений'];
 const VD = ['Вирішує головну проблему, бюджетні матеріали', 'Баланс ціни, терміну та естетики', 'Найкращі матеріали та естетика, швидше'];
@@ -510,8 +510,8 @@ function tChart(p) {
 <aside class="tpanel">${t ? `<h3>Зуб ${s}</h3>
 <div><label for="ts">Стан</label><select id="ts">${Object.entries(STAT).map(([k, [n]]) => `<option value="${k}" ${t.s === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
 <div><label for="tn">Нотатка лікаря</label><textarea id="tn">${esc(t.n)}</textarea></div>
-<div><label>Позначити</label><div class="procs">${TMARK.map(([k, n, c]) => `<label class="pill ${(t.marks || []).includes(k) ? 'on' : ''}"><input type="checkbox" data-mark="${k}" ${(t.marks || []).includes(k) ? 'checked' : ''} hidden><i class="mk" style="background:${c}"></i>${n}</label>`).join('')}</div></div>
-<div><label>Що потрібно зробити</label><div class="procs">${TPROC.map(x => `<label class="pill ${(t.need || []).includes(x) ? 'on' : ''}"><input type="checkbox" data-need="${esc(x)}" ${(t.need || []).includes(x) ? 'checked' : ''} hidden>${x}</label>`).join('')}</div><p class="small muted" style="margin:8px 0 0">Попередній список, уточнимо з лікарем.</p></div>` : '<h3>Оберіть зуб</h3><p class="muted" style="margin:0">Натисніть на зуб, щоб вказати стан і додати лікування в план.</p>'}</aside></div>`;
+<div><label>Позначити</label><div class="clist">${TMARK.map(([k, n, c]) => `<label class="chk"><input type="checkbox" data-mark="${k}" ${(t.marks || []).includes(k) ? 'checked' : ''}><i class="mk" style="background:${c}"></i>${n}</label>`).join('')}</div></div>
+<div><label>Що потрібно зробити</label><div class="clist">${TPROC.map(x => `<label class="chk"><input type="checkbox" data-need="${esc(x)}" ${(t.need || []).includes(x) ? 'checked' : ''}>${x}</label>`).join('')}</div><p class="small muted" style="margin:8px 0 0">Попередній список, уточнимо з лікарем.</p></div>` : '<h3>Оберіть зуб</h3><p class="muted" style="margin:0">Натисніть на зуб, щоб вказати стан і додати лікування в план.</p>'}</aside></div>`;
 }
 
 function tPlans(p) {

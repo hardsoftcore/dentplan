@@ -218,3 +218,8 @@ button.ft-prev:not(:disabled):hover .ft-ext{color:var(--acc)}
 .tooth .marks{display:flex;gap:2px;height:6px}.tooth .marks i{width:6px;height:6px;border-radius:1px}
 .legend i.sq{border-radius:2px}
 .pill .mk{width:8px;height:8px;border-radius:2px;margin-right:6px;display:inline-block}
+.clist{display:flex;flex-direction:column;gap:2px}
+.clist .chk{font-size:14px;padding:4px;border-radius:6px;cursor:pointer;gap:10px}.clist .chk:hover{background:var(--soft)}
+.clist .chk input{width:18px;height:18px;flex:none;accent-color:var(--acc)}
+.clist .mk{width:10px;height:10px;border-radius:2px;flex:none}
+.tooth .marks{flex-wrap:wrap;justify-content:center;max-width:90%;height:auto}
