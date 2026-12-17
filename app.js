@@ -197,7 +197,10 @@ ${list.length ? `<div class="flist">${list.map(fileRow).join('')}</div>` : ''}</
 }
 
 // ---------- 3D-перегляд STL ----------
-const V3COL = [0xeee6d3, 0xb9cfe3, 0x6fc2b8, 0xa99be0, 0xe6a3a3];
+const V3COL = [0xa99be0, 0x6fc2b8, 0xe6a3a3, 0xeee6d3];
+const isBite = f => /bite|прикус/i.test(f.name + ' ' + (f.note || ''));
+const v3color = (f, i) => isBite(f) ? 0xf0a35e : /upper|верх|maxil/i.test(f.name + ' ' + (f.note || '')) ? 0xa99be0 : /lower|ниж|mandib/i.test(f.name + ' ' + (f.note || '')) ? 0x6fc2b8 : V3COL[i % V3COL.length];
+const v3on = (f, onlyPath) => onlyPath ? f.path === onlyPath : !isBite(f);
 let T3 = null;
 async function three() {
   if (!T3) {
@@ -212,7 +215,7 @@ async function open3D(onlyPath) {
   if (!stls.length) return toast('Немає STL-файлів');
   const label = f => esc(f.note || f.name.replace(/\.stl$/i, ''));
   const ov = document.createElement('div'); ov.className = 'v3';
-  ov.innerHTML = `<div class="v3-bar"><b>3D-перегляд</b><div class="v3-tg">${stls.map((f, i) => `<label class="chk"><input type="checkbox" data-v3="${i}" ${!onlyPath || f.path === onlyPath ? 'checked' : ''}><i style="background:#${V3COL[i % V3COL.length].toString(16).padStart(6, '0')}"></i>${label(f)}</label>`).join('')}</div><span class="sp"></span><button data-v3reset>Скинути вигляд</button><button class="p" data-v3close>Закрити</button></div>
+  ov.innerHTML = `<div class="v3-bar"><b>3D-перегляд</b><div class="v3-tg">${stls.map((f, i) => `<label class="chk"><input type="checkbox" data-v3="${i}" ${v3on(f, onlyPath) ? 'checked' : ''}><i style="background:#${v3color(f, i).toString(16).padStart(6, '0')}"></i>${label(f)}${isBite(f) ? ' <span class="muted">(прикус)</span>' : ''}</label>`).join('')}</div><span class="sp"></span><button data-v3reset>Скинути вигляд</button><button class="p" data-v3close>Закрити</button></div>
 <div class="v3c"><div class="v3msg">Завантаження моделей…</div></div><div class="v3hint">Обертати: ліва кнопка миші або один палець · Наблизити: коліщатко або два пальці · Зсунути: права кнопка</div>`;
   document.body.append(ov); document.body.style.overflow = 'hidden';
   const box = ov.querySelector('.v3c'), msg = ov.querySelector('.v3msg');
@@ -241,7 +244,7 @@ async function open3D(onlyPath) {
     renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); box.append(renderer.domElement);
     scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a8a, 1.6));
     const key = new THREE.DirectionalLight(0xffffff, 1.6); camera.add(key); key.position.set(1, 1, 2); scene.add(camera);
-    const meshes = geos.map((g, i) => { const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: V3COL[i % V3COL.length], roughness: 0.55, metalness: 0, side: THREE.DoubleSide })); m.visible = !onlyPath || stls[i].path === onlyPath; scene.add(m); return m; });
+    const meshes = geos.map((g, i) => { const bite = isBite(stls[i]); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: v3color(stls[i], i), roughness: 0.55, metalness: 0, side: THREE.DoubleSide, transparent: bite, opacity: bite ? 0.45 : 1, depthWrite: !bite, polygonOffset: bite, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.renderOrder = bite ? 1 : 0; m.visible = v3on(stls[i], onlyPath); scene.add(m); return m; });
     const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
     const fit = () => {
       const b = new THREE.Box3(); meshes.filter(m => m.visible).forEach(m => b.expandByObject(m)); if (b.isEmpty()) meshes.forEach(m => b.expandByObject(m));
