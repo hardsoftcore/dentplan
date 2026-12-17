@@ -156,7 +156,7 @@ function tCard(p) {
   return `<div class="sec"><h3>Основне</h3><div class="grid">${F('name', 'ПІБ')}${F('by', 'Рік народження', 'number')}<div><label for="f_sex">Стать</label><select id="f_sex" data-f="sex">${['Ж', 'Ч'].map(x => `<option ${p.sex === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>${F('phone', 'Телефон', 'tel')}${F('email', 'Email пацієнта (для входу)', 'email', 'з цією поштою пацієнт побачить свій план')}${F('addr', 'Адреса')}${F('doctor', 'Лікуючий лікар')}${F('next', 'Наступний візит')}</div></div>
 <div class="sec"><h3>Скарги та анамнез</h3><div class="grid">${TA('complaint', 'Скарги, з чим прийшов')}${TA('hist', 'Попереднє лікування зубів')}</div></div>
 <div class="sec"><h3>Здоров'я</h3><div class="grid">${TA('meds', 'Приймає ліки', 'назва, дозування')}${TA('allergy', 'Алергії', 'препарати, анестетики, латекс…')}${TA('chronic', 'Хронічні захворювання')}${TA('habits', 'Звички', 'куріння, бруксизм…')}</div>
-<div class="row" style="margin-top:12px;gap:20px">${CB('preg', 'Вагітність / годування')}${CB('smoke', 'Курить')}</div></div>
+<div class="row" style="margin-top:12px;gap:20px">${p.sex === 'Ч' || p.sex === 'М' ? '' : CB('preg', 'Вагітність / годування')}${CB('smoke', 'Курить')}</div></div>
 <div class="sec"><h3>Згоди</h3><div style="display:grid;gap:10px">${CB('cons1', 'Обробка персональних даних')}${CB('cons2', 'Інформована згода на лікування')}${CB('cons3', 'Використання фото в портфоліо клініки')}</div></div>
 <div class="row" style="margin-top:16px;justify-content:space-between"><span class="small muted">Зміни зберігаються автоматично.</span><button class="g d" data-a="delp">Видалити пацієнта</button></div>`;
 }
@@ -376,7 +376,7 @@ app.addEventListener('input', e => {
   if (t.dataset.mo) { p.months[+t.dataset.mo] = +t.value; return persist(p); }
   if (t.dataset.vi) { p.visits[+t.dataset.vi] = +t.value; return persist(p); }
 });
-app.addEventListener('change', e => { if (e.target.dataset.f === 'name') render(); if (e.target.dataset.up) uploadFiles(e.target.dataset.up, [...e.target.files]); });
+app.addEventListener('change', e => { if (e.target.dataset.f === 'name') render(); if (e.target.dataset.f === 'sex') { const p = P(); if (p.sex !== 'Ж') { p.preg = false; persist(p); } render(); } if (e.target.dataset.up) uploadFiles(e.target.dataset.up, [...e.target.files]); });
 app.addEventListener('dragover', e => { const z = e.target.closest('[data-drop]'); if (z) { e.preventDefault(); z.classList.add('drag'); } });
 app.addEventListener('dragleave', e => { e.target.closest?.('[data-drop]')?.classList.remove('drag'); });
 app.addEventListener('drop', e => { const z = e.target.closest('[data-drop]'); if (z) { e.preventDefault(); uploadFiles(z.dataset.drop, [...e.dataTransfer.files]); } });
