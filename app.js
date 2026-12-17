@@ -194,19 +194,21 @@ const fdate = t => new Date(t).toLocaleString('uk-UA', { day: '2-digit', month: 
 function tFiles(p) {
   const files = p.files || [];
   queueMicrotask(() => loadUrls(p));
-  const fileRow = f => `<div class="frow">
-<a class="thumb" ${isImg(f) ? `data-view="${esc(f.path)}" role="button" tabindex="0"` : urls[f.path] ? `href="${urls[f.path]}" target="_blank" rel="noopener"` : ''}>${isImg(f) && urls[f.path] ? `<img src="${urls[f.path]}" alt="">` : esc(f.name.split('.').pop().toUpperCase().slice(0, 4))}</a>
-<div class="fmain"><div class="fname">${esc(f.name)}</div><div class="small muted">${mb(f.size)} · ${fdate(f.at)}${f.by ? ' · ' + esc(f.by) : ''}</div>
-<input class="fnote" data-fnote="${esc(f.path)}" value="${esc(f.note || '')}" placeholder="Коментар"></div>
-<div class="factions">${f.cat === 'stl' && /\.stl$/i.test(f.name) ? `<button class="g" data-3d="${esc(f.path)}">3D</button>` : ''}${isImg(f) ? `<button class="g" data-view="${esc(f.path)}">Відкрити</button>` : urls[f.path] ? `<a class="btn g" href="${urls[f.path]}" target="_blank" rel="noopener" download="${esc(f.name)}">Відкрити</a>` : ''}<button class="g d" data-fdel="${esc(f.path)}">Видалити</button></div></div>`;
-  return `<div class="fhead"><p class="muted">Завантажуйте файли в потрібний розділ: натисніть кнопку або перетягніть файли на картку. Один файл до ${MAX_MB} МБ.</p>
+  const tile = f => { const stl = f.cat === 'stl' && isStl(f); const ext = esc(f.name.split('.').pop().toUpperCase().slice(0, 4));
+    return `<div class="ftile">
+<button class="ft-prev" ${isImg(f) ? `data-view="${esc(f.path)}"` : stl ? `data-3d="${esc(f.path)}"` : ''} ${!isImg(f) && !stl ? 'disabled' : ''} title="${esc(f.name)}">${isImg(f) && urls[f.path] ? `<img src="${urls[f.path]}" alt="">` : `<span class="ft-ext">${stl ? '3D' : ext}</span>`}</button>
+<div class="ft-body"><div class="ft-name" title="${esc(f.name)}">${esc(f.name)}</div><div class="small muted">${mb(f.size)} · ${fdate(f.at).split(',')[0]}</div>
+<input class="fnote" data-fnote="${esc(f.path)}" value="${esc(f.note || '')}" placeholder="Коментар">
+<div class="ft-act">${!isImg(f) && !stl && urls[f.path] ? `<a class="btn g" href="${urls[f.path]}" target="_blank" rel="noopener" download="${esc(f.name)}">Завантажити</a>` : ''}<button class="g d" data-fdel="${esc(f.path)}" aria-label="Видалити ${esc(f.name)}">Видалити</button></div></div></div>`; };
+  return `<div class="fhead"><p class="muted">Перетягніть файли на потрібний розділ або натисніть «Завантажити». Один файл до ${MAX_MB} МБ.</p>
 ${S.uploading ? `<div class="tag ok">Завантажується: ${esc(S.uploading)}…</div>` : ''}</div>
-<div class="fcats">${FCATS.map(c => { const list = files.filter(f => f.cat === c.k); return `<section class="fcat" data-drop="${c.k}">
-<div class="fcat-h"><h3>${c.n}</h3>${list.length ? `<span class="tag ok">${list.length}</span>` : ''}${c.k === 'stl' && list.some(f => /\.stl$/i.test(f.name)) ? '<span class="sp"></span><button class="p" data-3d="">Відкрити в 3D</button>' : ''}</div>
-<p class="muted fdesc">${c.h}</p><p class="small muted fmt">${c.fmt}</p>
+<div class="frows">${FCATS.map(c => { const list = files.filter(f => f.cat === c.k); return `<section class="frow2" data-drop="${c.k}">
+<div class="fr-info"><div class="fcat-h"><h3>${c.n}</h3>${list.length ? `<span class="tag ok">${list.length}</span>` : ''}</div>
+<p class="small muted" style="margin:4px 0 0">${c.h}</p><p class="small muted" style="margin:2px 0 12px">${c.fmt}</p>
 <label class="fdrop"><input type="file" multiple ${c.acc ? `accept="${c.acc}"` : ''} data-up="${c.k}" hidden><span>+ Завантажити</span><span class="small muted">або перетягніть сюди</span></label>
-${list.length ? `<div class="flist">${list.map(fileRow).join('')}</div>` : ''}</section>`; }).join('')}</div>
-<div class="note" style="margin-top:28px">Перегляд КТ і сканів у 3D, розбір записів руху щелепи будуть пізніше. Великі КТ (понад ${MAX_MB} МБ) теж пізніше: для них потрібне окреме сховище.</div>`;
+${c.k === 'stl' && list.some(isStl) ? '<button class="p" style="margin-top:10px;width:100%" data-3d="">Відкрити в 3D</button>' : ''}</div>
+<div class="fr-files">${list.length ? list.map(tile).join('') : '<div class="fr-empty small muted">Файлів ще немає</div>'}</div></section>`; }).join('')}</div>
+<div class="note" style="margin-top:28px">Перегляд КТ і розбір записів руху щелепи будуть пізніше. Великі КТ (понад ${MAX_MB} МБ) теж пізніше: для них потрібне окреме сховище.</div>`;
 }
 
 // ---------- перегляд файлів (3D і зображення) ----------
