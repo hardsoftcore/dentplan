@@ -1,4 +1,5 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+import { initSky, setSky, setWeather, skyMode, skyNames, weatherOn, weatherText } from './sky.js';
 
 // ---------- helpers ----------
 const $ = s => document.querySelector(s);
@@ -128,7 +129,7 @@ async function deletePatient(id) {
 const GOOGLE_ICON = `<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>`;
 
 function vLogin() {
-  return `<div class="login">${themeBtn()}<div class="hero"><div class="logo"><i style="background:#fff"></i>Dentplan <span class="small" style="opacity:.8;font-weight:400">робоча назва</span></div>
+  return `<div class="login"><div class="login-tools">${skyBtn()}${themeBtn()}</div><div class="hero"><div class="logo"><i style="background:#fff"></i>Dentplan <span class="small" style="opacity:.8;font-weight:400">робоча назва</span></div>
 <div><h1>Три варіанти лікування.<br>Один зрозумілий план для пацієнта.</h1></div></div>
 <div class="lform"><h2>Вхід</h2>
 ${!CONFIGURED ? `<div class="note" style="margin:0">Вхід ще не підключено: потрібно вписати ключі Supabase в config.js.</div>`
@@ -153,7 +154,7 @@ function top() {
   const ph = me.photo && urls[me.photo];
   const ini = esc((me.full_name || name || '?').split(/[\s@]/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase());
   const who = S.role === 'dr' ? `<button class="g me" data-a="profile"><span class="av xs">${ph ? `<img src="${ph}" alt="">` : ini}</span><span class="me-t"><b>${esc(name)}</b><span class="small muted">${esc(me.spec || 'Лікар')}</span></span></button>` : `<span class="small muted">${esc(name)}</span>`;
-  return `${S.demo ? '<div class="demo">Демо-режим: дані вигадані й не зберігаються</div>' : ''}<div class="bar"><button class="g logo" data-a="home"><i></i>Dentplan</button><span class="sp"></span>${themeBtn()}${who}<button class="g" data-a="logout">Вийти</button></div>`;
+  return `${S.demo ? '<div class="demo">Демо-режим: дані вигадані й не зберігаються</div>' : ''}<div class="bar"><button class="g logo" data-a="home"><i></i>Dentplan</button><span class="sp"></span>${skyBtn()}${themeBtn()}${who}<button class="g" data-a="logout">Вийти</button></div>`;
 }
 
 const initials = p => esc(p.name.split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join(''));
@@ -591,6 +592,9 @@ async function deleteFile(path) {
 const themeNow = () => localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 const applyTheme = () => { const t = themeNow(); document.documentElement.style.colorScheme = t; document.documentElement.classList.toggle('dark', t === 'dark'); };
 applyTheme();
+initSky();
+const skyBtn = () => `<button class="g theme-b sky-b" data-a="skymenu" title="Небо і погода" aria-label="Небо і погода"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 11.5 3.3 3.3 0 0 0 7 18z"/></svg>${weatherText() ? `<small>${weatherText()}</small>` : ''}</button>`;
+const skyMenu = () => `<h3>Небо на фоні</h3><p class="small muted">Фон змінюється за часом доби на вашому пристрої.</p><div class="chips" style="margin:10px 0 16px">${Object.entries(skyNames).map(([k, n]) => `<button class="chip ${skyMode() === k ? 'on' : ''}" style="--c:var(--acc)" data-sky="${k}">${n}</button>`).join('')}</div><label class="chk" style="gap:10px"><input type="checkbox" data-wx ${weatherOn() ? 'checked' : ''}>Показувати погоду за моїм місцем</label><p class="small muted" style="margin:6px 0 14px">Браузер спитає дозвіл на місце. Координати (округлені) йдуть лише в сервіс погоди Open-Meteo.</p><button data-a="close">Готово</button>`;
 const themeBtn = () => `<button class="g theme-b" data-a="theme" title="${themeNow() === 'dark' ? 'Денна тема' : 'Нічна тема'}" aria-label="${themeNow() === 'dark' ? 'Денна тема' : 'Нічна тема'}">${themeNow() === 'dark' ? '☀' : '☾'}</button>`;
 
 // ---------- малюнки зубів ----------
@@ -828,8 +832,10 @@ app.addEventListener('submit', async e => {
 });
 
 app.addEventListener('click', async e => {
-  const b = e.target.closest('[data-a],[data-tab],[data-open],[data-tooth],[data-addt],[data-rec],[data-rm],[data-addp],[data-pv],[data-fdel],[data-ct],[data-3d],[data-view],[data-surf],[data-grp],[data-dchip],[data-ttab],#mb'); if (!b) return;
+  const b = e.target.closest('[data-a],[data-tab],[data-open],[data-tooth],[data-addt],[data-rec],[data-rm],[data-addp],[data-pv],[data-fdel],[data-ct],[data-3d],[data-view],[data-surf],[data-grp],[data-dchip],[data-ttab],[data-sky],#mb'); if (!b) return;
   const d = b.dataset, p = P();
+  if (d.a === 'skymenu') return go({ modal: skyMenu() });
+  if (d.sky) { setSky(d.sky); return go({ modal: skyMenu() }); }
   if (d.ttab) return go({ ttab: d.ttab });
   if (d.a === 'tfull') return go({ tfull: !S.tfull });
   if (d.a === 'tclose') { if (S.dirty) toast(`Зміни для зуба ${S.sel} не збережено`); return go({ sel: null, tfull: false, dirty: false }); }
@@ -896,7 +902,7 @@ app.addEventListener('input', e => {
   if (t.dataset.mo) { p.months[+t.dataset.mo] = +t.value; return persist(p); }
   if (t.dataset.vi) { p.visits[+t.dataset.vi] = +t.value; return persist(p); }
 });
-app.addEventListener('change', e => { if (e.target.dataset.ctlocal !== undefined) { const fs = [...e.target.files]; e.target.value = ''; const dir = fs[0]?.webkitRelativePath?.split('/')[0]; return openCTFiles(fs, dir || (fs.length === 1 ? fs[0].name : 'КТ')); } if (e.target.id === 'mephoto') return uploadMePhoto(e.target.files[0]); if (e.target.dataset.f === 'name') render(); if (e.target.dataset.f === 'sex') { const p = P(); if (p.sex !== 'Ж') { p.preg = false; persist(p); } render(); } if (e.target.dataset.up) uploadFiles(e.target.dataset.up, [...e.target.files]); });
+app.addEventListener('change', e => { if (e.target.dataset.wx !== undefined) { setWeather(e.target.checked); return; } if (e.target.dataset.ctlocal !== undefined) { const fs = [...e.target.files]; e.target.value = ''; const dir = fs[0]?.webkitRelativePath?.split('/')[0]; return openCTFiles(fs, dir || (fs.length === 1 ? fs[0].name : 'КТ')); } if (e.target.id === 'mephoto') return uploadMePhoto(e.target.files[0]); if (e.target.dataset.f === 'name') render(); if (e.target.dataset.f === 'sex') { const p = P(); if (p.sex !== 'Ж') { p.preg = false; persist(p); } render(); } if (e.target.dataset.up) uploadFiles(e.target.dataset.up, [...e.target.files]); });
 app.addEventListener('dragover', e => { const z = e.target.closest('[data-drop]'); if (z) { e.preventDefault(); z.classList.add('drag'); } });
 app.addEventListener('dragleave', e => { e.target.closest?.('[data-drop]')?.classList.remove('drag'); });
 app.addEventListener('drop', e => { const z = e.target.closest('[data-drop]'); if (z) { e.preventDefault(); uploadFiles(z.dataset.drop, [...e.dataTransfer.files]); } });
