@@ -185,15 +185,81 @@ function tFiles(p) {
 <a class="thumb" ${urls[f.path] ? `href="${urls[f.path]}" target="_blank" rel="noopener"` : ''}>${isImg(f) && urls[f.path] ? `<img src="${urls[f.path]}" alt="">` : esc(f.name.split('.').pop().toUpperCase().slice(0, 4))}</a>
 <div class="fmain"><div class="fname">${esc(f.name)}</div><div class="small muted">${mb(f.size)} · ${fdate(f.at)}${f.by ? ' · ' + esc(f.by) : ''}</div>
 <input class="fnote" data-fnote="${esc(f.path)}" value="${esc(f.note || '')}" placeholder="Коментар"></div>
-<div class="factions">${urls[f.path] ? `<a class="btn g" href="${urls[f.path]}" target="_blank" rel="noopener" download="${esc(f.name)}">Відкрити</a>` : ''}<button class="g d" data-fdel="${esc(f.path)}">Видалити</button></div></div>`;
+<div class="factions">${f.cat === 'stl' && /\.stl$/i.test(f.name) ? `<button class="g" data-3d="${esc(f.path)}">3D</button>` : ''}${urls[f.path] ? `<a class="btn g" href="${urls[f.path]}" target="_blank" rel="noopener" download="${esc(f.name)}">Відкрити</a>` : ''}<button class="g d" data-fdel="${esc(f.path)}">Видалити</button></div></div>`;
   return `<div class="fhead"><p class="muted">Завантажуйте файли в потрібний розділ: натисніть кнопку або перетягніть файли на картку. Один файл до ${MAX_MB} МБ.</p>
 ${S.uploading ? `<div class="tag ok">Завантажується: ${esc(S.uploading)}…</div>` : ''}</div>
 <div class="fcats">${FCATS.map(c => { const list = files.filter(f => f.cat === c.k); return `<section class="fcat" data-drop="${c.k}">
-<div class="fcat-h"><h3>${c.n}</h3>${list.length ? `<span class="tag ok">${list.length}</span>` : ''}</div>
+<div class="fcat-h"><h3>${c.n}</h3>${list.length ? `<span class="tag ok">${list.length}</span>` : ''}${c.k === 'stl' && list.some(f => /\.stl$/i.test(f.name)) ? '<span class="sp"></span><button class="p" data-3d="">Відкрити в 3D</button>' : ''}</div>
 <p class="muted fdesc">${c.h}</p><p class="small muted fmt">${c.fmt}</p>
 <label class="fdrop"><input type="file" multiple ${c.acc ? `accept="${c.acc}"` : ''} data-up="${c.k}" hidden><span>+ Завантажити</span><span class="small muted">або перетягніть сюди</span></label>
 ${list.length ? `<div class="flist">${list.map(fileRow).join('')}</div>` : ''}</section>`; }).join('')}</div>
 <div class="note" style="margin-top:28px">Перегляд КТ і сканів у 3D, розбір записів руху щелепи будуть пізніше. Великі КТ (понад ${MAX_MB} МБ) теж пізніше: для них потрібне окреме сховище.</div>`;
+}
+
+// ---------- 3D-перегляд STL ----------
+const V3COL = [0xeee6d3, 0xb9cfe3, 0x6fc2b8, 0xa99be0, 0xe6a3a3];
+let T3 = null;
+async function three() {
+  if (!T3) {
+    const [THREE, { STLLoader }, { OrbitControls }] = await Promise.all([import('three'), import('three/addons/loaders/STLLoader.js'), import('three/addons/controls/OrbitControls.js')]);
+    T3 = { THREE, STLLoader, OrbitControls };
+  }
+  return T3;
+}
+
+async function open3D(onlyPath) {
+  const p = P(); const stls = (p.files || []).filter(f => f.cat === 'stl' && /\.stl$/i.test(f.name));
+  if (!stls.length) return toast('Немає STL-файлів');
+  const label = f => esc(f.note || f.name.replace(/\.stl$/i, ''));
+  const ov = document.createElement('div'); ov.className = 'v3';
+  ov.innerHTML = `<div class="v3-bar"><b>3D-перегляд</b><div class="v3-tg">${stls.map((f, i) => `<label class="chk"><input type="checkbox" data-v3="${i}" ${!onlyPath || f.path === onlyPath ? 'checked' : ''}><i style="background:#${V3COL[i % V3COL.length].toString(16).padStart(6, '0')}"></i>${label(f)}</label>`).join('')}</div><span class="sp"></span><button data-v3reset>Скинути вигляд</button><button class="p" data-v3close>Закрити</button></div>
+<div class="v3c"><div class="v3msg">Завантаження моделей…</div></div><div class="v3hint">Обертати: ліва кнопка миші або один палець · Наблизити: коліщатко або два пальці · Зсунути: права кнопка</div>`;
+  document.body.append(ov); document.body.style.overflow = 'hidden';
+  const box = ov.querySelector('.v3c'), msg = ov.querySelector('.v3msg');
+  let alive = true, raf = 0, renderer = null, ro = null;
+  const close = () => { alive = false; cancelAnimationFrame(raf); ro?.disconnect(); renderer?.dispose(); ov.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', onKey); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  ov.querySelector('[data-v3close]').onclick = close;
+  try {
+    const { THREE, STLLoader, OrbitControls } = await three();
+    if (!S.demo) {
+      const need = stls.filter(f => !urls[f.path]).map(f => f.path);
+      if (need.length) { const { data } = await sb.storage.from(BUCKET).createSignedUrls(need, 3600); for (const d of data || []) if (d.signedUrl) urls[d.path] = d.signedUrl; }
+    }
+    const loader = new STLLoader();
+    const geos = await Promise.all(stls.map(async (f, i) => {
+      if (!urls[f.path]) throw new Error('немає доступу до ' + f.name);
+      msg.textContent = `Завантаження ${i + 1} з ${stls.length}…`;
+      const buf = await (await fetch(urls[f.path])).arrayBuffer();
+      const g = loader.parse(buf); g.computeVertexNormals(); return g;
+    }));
+    if (!alive) return;
+    msg.remove();
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0xf3f5f5);
+    const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 5000);
+    renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); box.append(renderer.domElement);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a8a, 1.6));
+    const key = new THREE.DirectionalLight(0xffffff, 1.6); camera.add(key); key.position.set(1, 1, 2); scene.add(camera);
+    const meshes = geos.map((g, i) => { const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: V3COL[i % V3COL.length], roughness: 0.55, metalness: 0, side: THREE.DoubleSide })); m.visible = !onlyPath || stls[i].path === onlyPath; scene.add(m); return m; });
+    const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
+    const fit = () => {
+      const b = new THREE.Box3(); meshes.filter(m => m.visible).forEach(m => b.expandByObject(m)); if (b.isEmpty()) meshes.forEach(m => b.expandByObject(m));
+      const c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2 || 10;
+      const d = r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.05;
+      camera.near = d / 100; camera.far = d * 10; camera.updateProjectionMatrix();
+      camera.position.set(c.x, c.y - d * 0.35, c.z + d * 0.94); camera.up.set(0, 1, 0); controls.target.copy(c); controls.update();
+    };
+    const size = () => { const w = box.clientWidth, h = box.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+    ro = new ResizeObserver(size); ro.observe(box); size(); fit();
+    ov.querySelector('[data-v3reset]').onclick = fit;
+    ov.querySelectorAll('[data-v3]').forEach(cb => cb.onchange = () => { meshes[+cb.dataset.v3].visible = cb.checked; });
+    const loop = () => { if (!alive) return; controls.update(); renderer.render(scene, camera); raf = requestAnimationFrame(loop); };
+    loop();
+  } catch (err) {
+    console.error(err);
+    if (alive) msg.textContent = 'Не вдалося відкрити 3D: ' + (err.message || err);
+  }
 }
 
 async function loadUrls(p) {
@@ -330,7 +396,7 @@ app.addEventListener('submit', async e => {
 });
 
 app.addEventListener('click', async e => {
-  const b = e.target.closest('[data-a],[data-tab],[data-open],[data-tooth],[data-addt],[data-rec],[data-rm],[data-addp],[data-pv],[data-fdel],#mb'); if (!b) return;
+  const b = e.target.closest('[data-a],[data-tab],[data-open],[data-tooth],[data-addt],[data-rec],[data-rm],[data-addp],[data-pv],[data-fdel],[data-3d],#mb'); if (!b) return;
   const d = b.dataset, p = P();
   if (b.id === 'mb' && e.target === b) return go({ modal: null });
   if (d.open) return go({ pid: +d.open, view: 'pt', tab: 'card', sel: null });
@@ -341,6 +407,7 @@ app.addEventListener('click', async e => {
   if (d.rm) { const [v, i] = d.rm.split(':'); p.plans[v].splice(i, 1); persist(p); return go({}); }
   if (d.addp) { const x = PRICE[$('#ps').value]; p.plans[+d.addp].push([S.sel || 0, x[0], x[1]]); persist(p); return go({}); }
   if (d.pv) return go({ pvar: +d.pv });
+  if (d['3d'] !== undefined) return open3D(d['3d'] || null);
   if (d.fdel) { const f = p.files.find(x => x.path === d.fdel); return go({ modal: `<h3>Видалити файл?</h3><p>${esc(f.name)}</p><p class="small muted">Файл буде видалено без можливості відновлення.</p><div class="row"><button class="p" style="background:var(--warn);border-color:var(--warn)" data-a="fdelok" data-path="${esc(f.path)}">Видалити</button><button data-a="close">Скасувати</button></div>` }); }
   switch (d.a) {
     case 'google': {
