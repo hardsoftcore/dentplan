@@ -60,8 +60,12 @@ async function onSession(session) {
   S.user = session?.user || null; S.role = null; S.pts = []; S.loading = !!S.user; render();
   if (!S.user) return;
   const { data: prof, error } = await sb.from('profiles').select('role').eq('id', S.user.id).maybeSingle();
-  if (error) { toast('Помилка завантаження профілю: ' + error.message); }
-  S.role = prof?.role === 'doctor' ? 'dr' : 'pt';
+  if (error || !prof) {
+    S.loading = false; S.role = 'err';
+    S.err = error ? error.message : 'Профіль не знайдено';
+    return render();
+  }
+  S.role = prof.role === 'doctor' ? 'dr' : 'pt';
   await loadPatients();
 }
 
@@ -211,6 +215,7 @@ function vPatientHome() {
 function render() {
   const a = $('#app');
   if (!S.demo && !S.user) a.innerHTML = S.loading ? '<div class="center"><p class="muted">Завантаження…</p></div>' : vLogin();
+  else if (S.role === 'err') a.innerHTML = top() + `<div class="center"><div><h2>Не вдалося завантажити профіль</h2><p class="muted">${esc(S.err)}</p></div></div>`;
   else if (S.role === 'pt') a.innerHTML = vPatientHome();
   else if (!S.role) a.innerHTML = '<div class="center"><p class="muted">Завантаження…</p></div>';
   else a.innerHTML = S.view === 'list' ? vList() : vPatient();
