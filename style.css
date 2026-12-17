@@ -451,3 +451,50 @@ h1,h2{text-shadow:light-dark(0 1px 14px rgba(255,255,255,.55),0 1px 14px rgba(0,
 .chart-h{align-items:center}
 @media(max-width:900px){.tooth.is-art b{font-size:10px}.tooth.is-art{padding:1px 0;gap:2px}}
 .chart-h{flex-wrap:wrap;row-gap:8px}@media(max-width:900px){.seg button{padding:3px 9px;font-size:12px}}
+/* ===== motion ===== */
+:root{--ease:cubic-bezier(.22,.8,.24,1);--spring:cubic-bezier(.34,1.56,.64,1)}
+@keyframes up{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes pop{from{opacity:0;transform:scale(.94) translateY(8px)}to{opacity:1;transform:none}}
+@keyframes slideR{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@keyframes sheet{from{transform:translateY(100%)}to{transform:none}}
+@keyframes toothIn{from{opacity:0;transform:translateY(var(--ty,8px))}to{opacity:1;transform:none}}
+@keyframes glowPulse{0%{box-shadow:0 0 0 0 rgba(34,195,214,.55)}100%{box-shadow:0 0 0 10px rgba(34,195,214,0)}}
+@keyframes sheen{from{background-position:-200% 0}to{background-position:200% 0}}
+/* screen enter: staggered */
+.enter .pp>*,.enter .pcards>*,.enter .frows>*,.enter .pmain>*,.enter .pnav,.enter .pstrip,.enter .lform,.enter .hero>*,.enter .chart,.enter .tpanel,.enter .sec,.enter .plans>*,.enter h1,.enter .list-h,.enter .prof>*{animation:up .55s var(--ease) both}
+.enter .pcards>*:nth-child(2),.enter .frows>*:nth-child(2),.enter .pp>*:nth-child(2),.enter .plans>*:nth-child(2){animation-delay:.06s}
+.enter .pcards>*:nth-child(3),.enter .frows>*:nth-child(3),.enter .pp>*:nth-child(3),.enter .plans>*:nth-child(3){animation-delay:.12s}
+.enter .pcards>*:nth-child(4),.enter .frows>*:nth-child(4),.enter .pp>*:nth-child(4){animation-delay:.18s}
+.enter .pcards>*:nth-child(n+5),.enter .frows>*:nth-child(n+5),.enter .pp>*:nth-child(n+5){animation-delay:.24s}
+.enter .tpanel{animation-delay:.1s}.enter .pnav{animation-name:fade}
+.enter .lform{animation-delay:.08s}.enter .hero>*:nth-child(2){animation-delay:.15s}
+/* teeth wave in */
+.enter .jaw .tooth{animation:toothIn .5s var(--ease) both;animation-delay:calc(var(--i,0) * 18ms + .1s)}
+.enter .jaw.lo .tooth{--ty:-8px}
+/* tooth card */
+.tc-enter .tcard:not(.empty){animation:slideR .38s var(--ease) both}
+.tc-enter .tc-pic{animation:pop .45s var(--spring) both .05s}
+.tab-enter .tc-body{animation:fade .3s ease both}
+.tc-enter .tooth.sel{animation:glowPulse 1.2s ease-out 1}
+/* modal, toast */
+.mod-enter .mod{animation:fade .25s ease both}.mod-enter .mod>div{animation:pop .35s var(--spring) both}
+.toast{animation:pop .3s var(--spring) both;transition:opacity .3s,transform .3s}.toast.out{opacity:0;transform:translate(-50%,8px)}
+.toast{transform:translateX(-50%)}
+@keyframes popT{from{opacity:0;transform:translate(-50%,12px) scale(.95)}to{opacity:1;transform:translate(-50%,0)}}.toast{animation-name:popT}
+/* micro-interactions */
+button,.chip,.pill,.pcard2,.ftile,.pp-plan,.tooth,.vw-th,.seg button,.tc-tabs button,.pnav button,a.btn{transition:transform .18s var(--ease),box-shadow .25s ease,background-color .2s ease,border-color .2s ease,color .2s ease,opacity .2s}
+button:not(:disabled):active{transform:scale(.97)}
+.pcard2:hover,.pp-plan:hover,.ftile:hover{transform:translateY(-3px)}
+.tooth:hover{transform:translateY(-2px)}.tooth.lo:hover{transform:translateY(2px)}
+.tooth:hover .art,.tooth:hover .tsvg{filter:drop-shadow(0 4px 10px rgba(34,195,214,.35))}
+.art,.tsvg{transition:filter .25s ease,opacity .25s}
+.chip:hover{transform:translateY(-1px)}
+button.p{background-size:200% 100%;background-image:linear-gradient(110deg,var(--acc) 0%,var(--acc2) 45%,#6ee7e0 55%,var(--acc2) 65%,var(--acc) 100%)}
+button.p:hover:not(:disabled){animation:sheen 1.6s linear infinite}
+.acc .clist,.fset{animation:fade .25s ease both}
+.logo i{transition:transform .5s var(--spring)}.logo:hover i{transform:rotate(90deg) scale(1.08)}
+.theme-b:hover{transform:rotate(-15deg)}
+.occl.big .sf{transition:fill .25s ease,opacity .2s}
+@media(max-width:900px){.tc-enter .tcard:not(.empty){animation:sheet .38s var(--ease) both}.tc-enter .tc-scrim{animation:fade .3s both}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

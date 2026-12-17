@@ -8,7 +8,7 @@ const rub = n => n.toLocaleString('uk-UA') + ' ₴';
 const age = y => y ? new Date().getFullYear() - y : '';
 const sum = pl => pl.reduce((a, x) => a + x[2], 0);
 const authErr = m => /not_invited|Database error saving new user/i.test(m) ? 'Цю пошту лікар не додав. Попросіть лікаря вписати її у вашу картку.' : m === 'Invalid login credentials' ? 'Невірна пошта або пароль' : /rate limit/i.test(m) ? 'Забагато листів, спробуйте за годину' : m;
-function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 2200); }
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.classList.add('out'), 1900); setTimeout(() => d.remove(), 2250); }
 
 const CONFIGURED = !SUPABASE_URL.includes('YOUR-PROJECT') && (SUPABASE_ANON_KEY.startsWith('sb_') || SUPABASE_ANON_KEY.startsWith('eyJ'));
 let sb = null;
@@ -757,7 +757,7 @@ function tChart(p) {
     const segs = `<span class="segs">${other.map(k => `<i style="background:${FK(k)[2]}"></i>`).join('')}</span>`;
     const art = chartStyle() === 'art';
     const parts = art ? [artSide(n, f), artOcc(n, x.surf, f), `<b>${n}</b>`, segs] : [toothSVG(n, f), occlSVG(n, x.surf, f), `<b>${n}</b>`, segs];
-    return `<button class="tooth ${up ? 'up' : 'lo'} ${S.sel == n ? 'sel' : ''} ${art ? 'is-art' : ''}" ${art ? `style="flex:${ART_X[n][1]} 1 0"` : ''} data-tooth="${n}" title="${n}${f.length ? ': ' + f.map(k => FK(k)[1]).join(', ') : ''}${nd ? ' · зробити: ' + x.need.join(', ') : ''}">${(up ? parts : parts.reverse()).join('')}${nd ? `<span class="need">${nd}</span>` : ''}</button>`; };
+    return `<button class="tooth ${up ? 'up' : 'lo'} ${S.sel == n ? 'sel' : ''} ${art ? 'is-art' : ''}" style="--i:${n % 10};${art ? `flex:${ART_X[n][1]} 1 0` : ''}" data-tooth="${n}" title="${n}${f.length ? ': ' + f.map(k => FK(k)[1]).join(', ') : ''}${nd ? ' · зробити: ' + x.need.join(', ') : ''}">${(up ? parts : parts.reverse()).join('')}${nd ? `<span class="need">${nd}</span>` : ''}</button>`; };
   const w8 = n => !!(p.wisdom === true || (p.w8 || {})[n]);
   const any8 = [18, 28, 38, 48].some(w8);
   const half = list => list.map(n => n % 10 !== 8 ? tooth(n) : w8(n) ? tooth(n) : any8 ? '<div></div>' : '').join('');
@@ -848,7 +848,13 @@ function render() {
   else if (!S.role) a.innerHTML = '<div class="center"><p class="muted">Завантаження…</p></div>';
   else a.innerHTML = S.view === 'profile' ? vProfile() : S.view === 'list' ? vList() : vPatient();
   if (S.modal) a.insertAdjacentHTML('beforeend', `<div class="mod" id="mb"><div>${S.modal}</div></div>`);
+  // анімація лише при зміні екрана / зуба / відкритті вікна, а не на кожен клік
+  const key = [S.demo, !!S.user, S.role, S.view, S.pid, S.tab].join('|');
+  const fx = (cls, on) => { if (!on) return; a.classList.remove(cls); void a.offsetWidth; a.classList.add(cls); clearTimeout(fxT[cls]); fxT[cls] = setTimeout(() => a.classList.remove(cls), 1100); };
+  fx('enter', key !== fxLast.key); fx('tc-enter', S.sel && S.sel !== fxLast.sel); fx('mod-enter', !!S.modal && !fxLast.modal); fx('tab-enter', S.ttab !== fxLast.ttab && fxLast.key === key);
+  fxLast = { key, sel: S.sel, modal: !!S.modal, ttab: S.ttab };
 }
+let fxLast = {}; const fxT = {};
 function go(o) { Object.assign(S, o); render(); }
 
 // ---------- события ----------
