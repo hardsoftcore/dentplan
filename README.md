@@ -20,3 +20,15 @@
 Без ключей приложение открывается в демо-режиме на выдуманных данных.
 
 Локально: `python3 -m http.server` и открыть http://localhost:8000.
+
+## Помічник плану (Claude)
+
+Кнопка «Запропонувати план у 3 варіантах» на вкладці «Плани лікування» викликає Supabase Edge Function `plan-assistant` (`supabase/functions/plan-assistant/index.ts`). Функція перевіряє, що викликає лікар, і надсилає знеособлені дані (без імені та контактів) у Claude API. Відповідь: проблеми, застереження, чого бракує, 3 варіанти плану з цінами, текст для пацієнта, поради з догляду. Зберігається в `patients.data.ai`; лікар переносить у плани і сам вирішує, чи показувати текст пацієнту.
+
+Налаштування:
+1. Ключ Claude API: platform.claude.com → API Keys → Create Key (потрібен баланс у Billing).
+2. Supabase → Edge Functions → Secrets: `ANTHROPIC_API_KEY` = ключ.
+3. Supabase → Edge Functions → Deploy a new function → Via Editor, назва `plan-assistant`, вставити код з `index.ts`, Deploy.
+   Або з CLI: `supabase functions deploy plan-assistant`.
+
+Ключ ніколи не потрапляє в браузер. У демо-режимі показується приклад чернетки без виклику Claude.

@@ -48,7 +48,7 @@ const LOWER = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
 const ADULT_TEETH = [...UPPER, ...LOWER];
 const mkTeeth = (o = {}) => { const t = {}; for (const n of ADULT_TEETH) t[n] = { find: [], need: [], n: '' }; for (const [k, v] of Object.entries(o)) t[k] = normTooth({ ...v }); return t; };
 
-const blankPatient = () => ({ name: 'Новий пацієнт', by: '', sex: 'Ж', phone: '', email: '', addr: '', complaint: '', hist: '', meds: '', allergy: '', chronic: '', habits: '', preg: false, smoke: false, cons1: false, cons2: false, cons3: false, doctor: '', status: 'Новий', next: '—', wisdom: false, w8: {}, files: [], teeth: mkTeeth(), plans: [[], [], []], months: [12, 12, 12], visits: [10, 10, 10], rec: 1, chosen: null });
+const blankPatient = () => ({ name: 'Новий пацієнт', by: '', sex: 'Ж', phone: '', email: '', addr: '', complaint: '', hist: '', meds: '', allergy: '', chronic: '', habits: '', preg: false, smoke: false, cons1: false, cons2: false, cons3: false, doctor: '', status: 'Новий', next: '—', wisdom: false, w8: {}, files: [], teeth: mkTeeth(), plans: [[], [], []], months: [12, 12, 12], vcnt: [10, 10, 10], visits: [], rec: 1, chosen: null });
 
 // Выдуманные данные только для демо-режима.
 const DEMO = [
@@ -57,7 +57,7 @@ const DEMO = [
     plans: [[[0, 'Консультація, діагностика', 800], [36, 'Лікування карієсу', 2000], [0, 'Брекети метал, 1 щелепа', 25000], [0, 'Ретейнер', 3000]],
       [[0, 'Консультація, діагностика', 800], [36, 'Лікування каналів', 4500], [36, 'Коронка металокераміка', 6000], [0, 'Брекети кераміка, 1 щелепа', 35000], [0, 'Ретейнер', 3000]],
       [[0, 'Консультація, діагностика', 800], [36, 'Лікування каналів', 4500], [36, 'Коронка цирконій', 10000], [0, 'Елайнери, курс', 90000], [0, 'Ретейнер', 3000]]],
-    months: [24, 20, 16], visits: [22, 18, 10] },
+    months: [24, 20, 16], vcnt: [22, 18, 10] },
   { ...blankPatient(), id: 2, name: 'Прикладов Дмитро', by: 1975, sex: 'Ч', phone: '+7 900 000-00-02', complaint: 'Немає жувальних зубів зліва', chronic: 'Гіпертонія', smoke: true, status: 'Діагностика', next: '20.12.2026', teeth: mkTeeth({ 36: { s: 'miss', n: '' }, 37: { s: 'miss', n: '' }, 35: { s: 'tx', n: '' } }) },
 ];
 
@@ -76,7 +76,9 @@ const S = { mode: 'login', user: null, role: null, view: 'list', pid: null, tab:
 const P = () => S.pts.find(p => p.id === S.pid);
 
 // ---------- работа с базой ----------
-const fromRow = r => ({ ...blankPatient(), ...r.data, teeth: mkTeeth(r.data?.teeth || {}), id: r.id, email: r.patient_email || '', chosen: r.chosen });
+// Раніше кількість візитів у планах лежала в тому ж полі visits, що й записи візитів: розділяємо.
+const splitVisits = p => { const v = Array.isArray(p.visits) ? p.visits : []; const nums = v.filter(x => typeof x === 'number'); if (nums.length) p.vcnt = [0, 1, 2].map(i => nums[i] ?? p.vcnt?.[i] ?? 10); p.visits = v.filter(x => x && typeof x === 'object'); return p; };
+const fromRow = r => splitVisits({ ...blankPatient(), ...r.data, teeth: mkTeeth(r.data?.teeth || {}), id: r.id, email: r.patient_email || '', chosen: r.chosen });
 const toRow = p => { const { id, email, chosen, ...data } = p; return { patient_email: email?.trim() || null, data, updated_at: new Date().toISOString() }; };
 
 async function loadSession() {
@@ -833,16 +835,88 @@ ${(() => { const used = new Set(); Object.values(p.teeth).forEach(t => (t.find |
 ${cmp || hd ? '' : toothCard(p, s, t)}</div>`;
 }
 
+// ---------- Помічник плану (Claude через Supabase Edge Function) ----------
+// Приклад відповіді лише для демо-режиму (без виклику Claude).
+const AI_DEMO = { summary: 'Скупченість фронтальних зубів, ймовірний гінгівіт, глибокий карієс 36 з підозрою на пульпіт. Для точного плану потрібні ОПТГ та прицільний знімок 36.',
+  problems: [{ title: 'Глибокий карієс, ймовірний пульпіт', teeth: [36], basis: 'У формулі: «потрібне лікування, глибокий карієс»' }, { title: 'Скупченість фронтальних зубів, рецидив після брекетів', teeth: [], basis: 'Скарга пацієнта, брекети в 14 років без ретейнера' }, { title: 'Ймовірний гінгівіт', teeth: [], basis: 'Скарга: кровоточать ясна' }],
+  warnings: ['Алергія на лідокаїн: обрати інший анестетик (наприклад, артикаїн після консультації алерголога)', 'Гіпотиреоз, приймає L-тироксин: уточнити компенсацію'],
+  missing: ['ОПТГ', 'Прицільний знімок 36', 'Внутрішньоротові фото'],
+  basic: { items: [{ tooth: 0, name: 'Консультація, діагностика', price: 800, note: '' }, { tooth: 0, name: 'Професійна гігієна', price: 1500, note: '' }, { tooth: 36, name: 'Лікування каналів', price: 4500, note: '' }, { tooth: 36, name: 'Пломба', price: 2000, note: 'Ціна орієнтовна' }, { tooth: 0, name: 'Брекети метал, 1 щелепа', price: 25000, note: '' }, { tooth: 0, name: 'Ретейнер', price: 3000, note: '' }], months: 18, visits: 20, why: 'Мінімально необхідне: санація, лікування 36, вирівнювання однієї щелепи.' },
+  optimal: { items: [{ tooth: 0, name: 'Консультація, діагностика', price: 800, note: '' }, { tooth: 0, name: 'Професійна гігієна', price: 1500, note: '' }, { tooth: 36, name: 'Лікування каналів', price: 4500, note: '' }, { tooth: 36, name: 'Коронка металокераміка', price: 6000, note: '' }, { tooth: 0, name: 'Брекети кераміка, 1 щелепа', price: 35000, note: '' }, { tooth: 0, name: 'Ретейнер', price: 3000, note: '' }], months: 18, visits: 18, why: 'Коронка захистить 36 після лікування каналів, керамічні брекети менш помітні.' },
+  improved: { items: [{ tooth: 0, name: 'Консультація, діагностика', price: 800, note: '' }, { tooth: 0, name: 'Професійна гігієна', price: 1500, note: '' }, { tooth: 36, name: 'Лікування каналів', price: 4500, note: '' }, { tooth: 36, name: 'Коронка цирконій', price: 10000, note: '' }, { tooth: 0, name: 'Елайнери, курс', price: 90000, note: '' }, { tooth: 0, name: 'Ретейнер', price: 3000, note: '' }], months: 14, visits: 10, why: 'Найкраща естетика й комфорт, менше візитів.' },
+  recommended: 1, recommended_why: 'Надійно зберігає 36 і дає хорошу естетику за помірну ціну.',
+  patient_text: 'Ми бачимо, що передні зуби знову змістилися після брекетів, а ясна кровоточать через запалення. В одному нижньому зубі глибокий карієс, і його варто лікувати якнайшвидше, щоб зберегти зуб. Варіанти відрізняються матеріалами, помітністю апаратів і тривалістю лікування. Лікар допоможе обрати той, що підходить саме вам.',
+  aftercare: ['Чистіть зуби двічі на день м’якою щіткою', 'Щодня користуйтеся флосом або іригатором', 'Приходьте на гігієну раз на 6 місяців', 'Після зняття брекетів носіть ретейнер постійно'] };
+
+const AI_KEYS = ['basic', 'optimal', 'improved'];
+// Знеособлені дані: без імені, телефону, пошти, адреси.
+function aiPayload(p) {
+  const vis = n => n % 10 !== 8 || p.wisdom === true || (p.w8 || {})[n];
+  const teeth = ADULT_TEETH.filter(vis).map(n => { const t = normTooth(p.teeth[n] || { find: [] });
+    const surf = Object.entries(t.surf || {}).map(([k, v]) => `${SURF_NAME[k] || k}: ${v === 'car' ? 'карієс' : 'пломба'}`);
+    const o = { tooth: n }; if (t.find.length) o.findings = t.find.map(k => FK(k)?.[1]).filter(Boolean); if (surf.length) o.surfaces = surf; if ((t.need || []).length) o.doctor_wants = t.need; if (t.n) o.note = t.n;
+    return o; }).filter(o => Object.keys(o).length > 1);
+  const cnt = {}; (p.files || []).forEach(f => { const c = FCATS.find(x => x.k === f.cat)?.n || f.cat; (cnt[c] = cnt[c] || []).push(f.note || f.name); });
+  return {
+    age: age(p.by) || null, sex: p.sex,
+    complaint: p.complaint, history: p.hist, medications: p.meds, allergies: p.allergy, chronic_conditions: p.chronic, habits: p.habits,
+    pregnant: !!p.preg, smoker: !!p.smoke,
+    doctor_signs_and_hypotheses: p.signs || '',
+    tooth_chart_fdi: { teeth_with_findings: teeth, other_teeth: 'healthy or not charted', wisdom_teeth_shown: [18, 28, 38, 48].filter(vis) },
+    files_available: cnt,
+    current_plans_draft: Object.fromEntries(AI_KEYS.map((k, v) => [k, (p.plans[v] || []).map(x => ({ tooth: x[0], name: x[1], price: x[2] }))])),
+    clinic_price_list_uah: Object.fromEntries(PRICE),
+  };
+}
+async function runAI(p) {
+  if (S.demo || !sb) { go({ aiBusy: p.id }); await new Promise(r => setTimeout(r, 1200)); p.ai = { at: new Date().toISOString(), model: 'демо', draft: structuredClone(AI_DEMO), share: false }; S.aiOpen = true; toast('Демо: приклад чернетки, не справжня відповідь'); return go({ aiBusy: null }); }
+  if (!(p.signs || '').trim() && !(p.complaint || '').trim()) return toast('Опишіть скарги або ознаки');
+  go({ aiBusy: p.id });
+  const { data, error } = await sb.functions.invoke('plan-assistant', { body: { patient: aiPayload(p) } });
+  let msg = '';
+  if (error) { try { msg = (await error.context?.json())?.error || ''; } catch { } msg = msg || (/Failed to send|fetch/i.test(error.message) ? 'Помічник ще не підключений або немає зв\'язку' : error.message); }
+  if (!error && data?.draft) { p.ai = { at: new Date().toISOString(), model: data.model, draft: data.draft, share: false }; persist(p, true); S.aiOpen = true; toast('Чернетку готово'); }
+  else toast(msg || 'Не вдалося отримати чернетку');
+  go({ aiBusy: null });
+}
+function applyAI(p) {
+  const d = p.ai?.draft; if (!d) return;
+  p.plans = AI_KEYS.map(k => (d[k]?.items || []).map(x => [x.tooth || 0, x.name, Math.max(0, Math.round(x.price || 0))]));
+  p.months = AI_KEYS.map(k => d[k]?.months || 0); p.vcnt = AI_KEYS.map(k => d[k]?.visits || 0);
+  if ([0, 1, 2].includes(d.recommended)) p.rec = d.recommended;
+  p.ai.applied = new Date().toISOString(); persist(p, true);
+}
+function aiDraft(p) {
+  const a = p.ai, d = a?.draft; if (!d) return '';
+  const when = new Date(a.at).toLocaleString('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const ul = (arr, cls = '') => arr?.length ? `<ul class="ai-ul ${cls}">${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  if (S.aiOpen === false) return `<div class="ai-d ai-min"><span class="small muted">Чернетка від ${when}${a.applied ? ' · перенесено у плани' : ''}</span><button class="g small" data-a="ai-open">Показати</button></div>`;
+  return `<div class="ai-d"><div class="row" style="justify-content:space-between"><b>Чернетка помічника</b><span class="small muted">${when} · підказка, не діагноз<button class="g small" data-a="ai-open">Згорнути</button></span></div>
+<p>${esc(d.summary)}</p>
+${d.warnings?.length ? `<div class="ai-warn"><b>Зверніть увагу</b>${ul(d.warnings)}</div>` : ''}
+${d.problems?.length ? `<div class="ai-sub">Ймовірні проблеми</div><ul class="ai-ul">${d.problems.map(x => `<li><b>${esc(x.title)}</b>${x.teeth?.length ? ` <span class="muted">· зуб${x.teeth.length > 1 ? 'и' : ''} ${x.teeth.join(', ')}</span>` : ''}<div class="small muted">${esc(x.basis)}</div></li>`).join('')}</ul>` : ''}
+${d.missing?.length ? `<div class="ai-sub">Чого бракує для точнішого плану</div>${ul(d.missing)}` : ''}
+<div class="ai-vars">${AI_KEYS.map((k, v) => { const x = d[k] || { items: [] }, tot = (x.items || []).reduce((s, i) => s + (i.price || 0), 0); return `<div class="ai-var ${d.recommended === v ? 'rec' : ''}"><div class="row" style="justify-content:space-between"><b>${VN[v]}</b>${d.recommended === v ? '<span class="tag ok">Радить помічник</span>' : ''}</div>
+<div class="small muted">${rub(tot)} · ${x.months} міс. · ${x.visits} візитів</div><p class="small">${esc(x.why)}</p>
+<ol>${(x.items || []).map(i => `<li><div class="ai-it"><span>${i.tooth ? `<span class="muted">${i.tooth}</span> ` : ''}${esc(i.name)}${i.note ? `<div class="small muted">${esc(i.note)}</div>` : ''}</span><span class="pr">${rub(i.price || 0)}</span></div></li>`).join('')}</ol></div>`; }).join('')}</div>
+${d.recommended_why ? `<p class="small"><b>Чому «${VN[d.recommended]}»:</b> ${esc(d.recommended_why)}</p>` : ''}
+<div class="ai-sub">Пояснення для пацієнта</div><p class="ai-pt">${esc(d.patient_text)}</p>
+${d.aftercare?.length ? `<div class="ai-sub">Поради з догляду</div>${ul(d.aftercare)}` : ''}
+<div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="p" data-a="ai-apply">Перенести у плани</button><label class="chk" style="margin:0"><input type="checkbox" data-aishare ${a.share ? 'checked' : ''}>Показати пацієнту пояснення і поради</label><span class="sp"></span><button class="g d" data-a="ai-del">Видалити чернетку</button></div>
+<p class="small muted" style="margin:8px 0 0">Перевірте все перед тим, як показувати пацієнту. Ви можете виправити пункти та ціни у планах нижче.</p></div>`;
+}
+
 function tPlans(p) {
-  const tots = p.plans.map(sum), mx = Math.max(...tots, 1);
-  return `<div class="ai-plan"><div class="ai-plan-h"><h3>Помічник плану</h3><span class="tag">Скоро</span></div>
+  const tots = p.plans.map(sum), mx = Math.max(...tots, 1), busy = S.aiBusy === p.id;
+  return `<div class="ai-plan"><div class="ai-plan-h"><h3>Помічник плану</h3><span class="tag ok">Claude</span></div>
 <label for="signs">Скарги та ознаки, ваші припущення</label><textarea id="signs" data-f="signs" placeholder="Наприклад: біль у СНЩС, ознаки бруксизму, патологічне стирання, відсутнє іклове ведення, відсутні зуби 36, 46">${esc(p.signs || '')}</textarea>
-<div class="row" style="margin-top:10px"><button class="p" disabled title="Скоро">Запропонувати план у 3 варіантах</button><span class="small muted">Помічник складе чернетку з урахуванням формули, знімків і ваших ознак. Ви її поправите. Це підказка, не діагноз.</span></div></div>
+<div class="row" style="margin-top:10px"><button class="p" data-a="ai-run" ${busy ? 'disabled' : ''}>${busy ? '<span class="spin"></span> Помічник думає, до 2 хв…' : p.ai ? 'Скласти нову чернетку' : 'Запропонувати план у 3 варіантах'}</button><span class="small muted">Помічник врахує картку, формулу, список файлів і ваші ознаки. Ім'я та контакти пацієнта не передаються. Це підказка, не діагноз.</span></div>
+${aiDraft(p)}</div>
 <div class="row" style="justify-content:space-between;margin-top:16px"><p class="muted" style="margin:0">Три варіанти поруч. Ціни приблизні.</p><div class="row"><label for="ps" style="margin:0">Прайс:</label><select id="ps" style="width:auto">${PRICE.map((x, i) => `<option value="${i}">${esc(x[0])} · ${rub(x[1])}</option>`).join('')}</select></div></div>
 <div class="plans">${p.plans.map((pl, v) => `<div class="plan ${p.rec === v ? 'rec' : ''}"><header><div class="row" style="justify-content:space-between"><h3>${VN[v]}</h3>${p.rec === v ? '<span class="tag ok">Рекомендуємо</span>' : `<button class="g small" data-rec="${v}">Зробити рекомендованим</button>`}</div>
 <div class="small muted">${VD[v]}</div><div class="tot">${rub(tots[v])}</div><div class="meter"><i style="width:${tots[v] / mx * 100}%"></i></div></header>
 <ul>${pl.length ? pl.map((x, i) => `<li><span class="muted" style="width:30px">${x[0] || '—'}</span><span>${esc(x[1])}</span><span class="pr">${rub(x[2])}</span><button class="g d" data-rm="${v}:${i}" aria-label="Прибрати">×</button></li>`).join('') : '<li class="muted">Порожньо. Додайте з прайсу або із зубної формули.</li>'}</ul>
-<footer><button data-addp="${v}">+ Додати обране з прайсу</button><div class="kv"><span>Термін</span><span><input data-mo="${v}" type="number" value="${p.months[v]}" style="width:70px;padding:4px 6px"> міс.</span></div><div class="kv"><span>Візитів</span><span><input data-vi="${v}" type="number" value="${p.visits[v]}" style="width:70px;padding:4px 6px"></span></div></footer></div>`).join('')}</div>
+<footer><button data-addp="${v}">+ Додати обране з прайсу</button><div class="kv"><span>Термін</span><span><input data-mo="${v}" type="number" value="${p.months[v]}" style="width:70px;padding:4px 6px"> міс.</span></div><div class="kv"><span>Візитів</span><span><input data-vi="${v}" type="number" value="${p.vcnt[v]}" style="width:70px;padding:4px 6px"></span></div></footer></div>`).join('')}</div>
 ${p.chosen != null ? `<div class="note">Пацієнт обрав «${VN[p.chosen]}».</div>` : ''}
 <div class="row" style="margin-top:16px"><button data-tab="preview">Подивитися як пацієнт</button><span class="small muted">${p.email ? `Пацієнт побачить план, увійшовши з поштою ${esc(p.email)}` : 'Впишіть email пацієнта в картці, щоб він міг увійти й побачити план.'}</span></div>`;
 }
@@ -867,14 +941,14 @@ function patientView(p, inDoc) {
 <section class="pp-sec pp-2"><div><h3>Що ми знайшли</h3>${p.complaint ? `<p><b>Ваша скарга:</b> ${esc(p.complaint)}</p>` : ''}
 ${found.length ? `<ul class="pp-found">${found.map(([k, ns]) => `<li><i style="background:${FK(k)[2]}"></i><span>${FK(k)[1]}</span><span class="muted">зуб${ns.length > 1 ? 'и' : ''} ${ns.join(', ')}</span></li>`).join('')}</ul>` : '<p class="muted">Лікар ще заповнює зубну формулу.</p>'}
 <div class="pp-ph-txt">Тут буде пояснення простими словами: що це означає і чому важливо лікувати.</div></div>
-<div class="pp-ai"><span class="tag">Скоро</span><h3>Рекомендації</h3><p class="muted">Помічник проаналізує ваші фото, знімки та формулу і запропонує, що варто зробити: наприклад, реставрацію або інший варіант. Ви зможете обрати, що вам ближче.</p><p class="small muted">Це підказка, не діагноз. Остаточне рішення ухвалює лікар.</p></div></section>
+${p.ai?.share && p.ai.draft ? `<div class="pp-ai"><h3>Пояснення лікаря</h3><p>${esc(p.ai.draft.patient_text)}</p>${p.ai.draft.aftercare?.length ? `<h4 style="margin:12px 0 6px">Поради з догляду</h4><ul class="ai-ul">${p.ai.draft.aftercare.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<p class="small muted">Остаточне рішення ухвалюєте ви разом з лікарем.</p></div>` : `<div class="pp-ai"><h3>Рекомендації</h3><p class="muted">Тут з'явиться пояснення лікаря простими словами: що знайшли, чому це важливо і чим відрізняються варіанти.</p><p class="small muted">Остаточне рішення ухвалюєте ви разом з лікарем.</p></div>`}</section>
 
 <section class="pp-sec"><h3>Оберіть варіант</h3><p class="muted" style="margin-top:4px">Порівняйте, як виглядатиме результат, скільки коштує і скільки триває.</p>
 <div class="pp-plans">${p.plans.map((pl, v) => `<div class="pp-plan ${S.pvar === v ? 'on' : ''}" data-pv="${v}" role="button" tabindex="0">
 <div class="row" style="justify-content:space-between"><h3>${VN[v]}</h3>${p.rec === v ? '<span class="tag ok">Лікар рекомендує</span>' : ''}</div>
 <div class="small muted">${VD[v]}</div>
 <div class="pp-ba"><div class="pp-now">${nowImg}</div>${after(v)}</div>
-<div class="pp-price">${rub(tots[v])}</div><div class="small muted">${p.months[v]} міс. · ${p.visits[v]} візитів</div>
+<div class="pp-price">${rub(tots[v])}</div><div class="small muted">${p.months[v]} міс. · ${p.vcnt[v]} візитів</div>
 <ul class="steps">${pl.length ? pl.map(x => `<li><i></i><span>${esc(x[1])}${x[0] ? ` (зуб ${x[0]})` : ''}</span></li>`).join('') : '<li class="muted">Лікар ще складає цей варіант</li>'}</ul></div>`).join('')}</div>
 ${p.chosen != null ? `<div class="pcard" style="background:var(--mist)">Ви обрали «${VN[p.chosen]}». Клініка зв'яжеться з вами.</div>` : `<button class="p pp-choose" data-a="choose" ${inDoc ? 'disabled title="Обирає сам пацієнт"' : ''}>Обрати «${VN[S.pvar]}»</button>`}</section>
 
@@ -1000,6 +1074,11 @@ app.addEventListener('click', async e => {
     case 'delok': return deletePatient(p.id);
     case 'fdelok': return deleteFile(d.path);
     case 'close': return go({ modal: null });
+    case 'ai-run': return runAI(p);
+    case 'ai-open': return go({ aiOpen: S.aiOpen === false });
+    case 'ai-apply': return p.plans.some(x => x.length) ? go({ modal: `<h3>Замінити поточні плани?</h3><p class="small muted">Три варіанти, терміни, візити і рекомендований варіант заміняться чернеткою помічника.</p><div class="row"><button class="p" data-a="ai-applyok">Замінити</button><button data-a="close">Скасувати</button></div>` }) : (applyAI(p), toast('Перенесено у плани'), go({}));
+    case 'ai-applyok': applyAI(p); toast('Перенесено у плани'); return go({ modal: null });
+    case 'ai-del': delete p.ai; persist(p, true); return go({});
     case 'choose': {
       if (!S.demo) { const { error } = await sb.rpc('choose_plan', { pid: p.id, variant: S.pvar }); if (error) return toast('Не збереглося: ' + error.message); }
       p.chosen = S.pvar; return go({});
@@ -1019,13 +1098,14 @@ app.addEventListener('input', e => {
     if (t.dataset.vfile) { const s = new Set(v.files || []); t.checked ? s.add(t.dataset.vfile) : s.delete(t.dataset.vfile); v.files = [...s]; }
     return persist(p); }
   if (t.dataset.vext) { const v = (p.visits || []).find(x => x.id === t.dataset.vext); if (v) { v.ext = t.checked; if (t.checked && v.clinic === 'Наша клініка') v.clinic = ''; persist(p); go({}); } return; }
+  if (t.dataset.aishare !== undefined) { if (p.ai) { p.ai.share = t.checked; persist(p, true); } return; }
   if (t.dataset.f) { p[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? +t.value : t.value; return persist(p); }
   if (t.dataset.fnote) { const f = p.files.find(x => x.path === t.dataset.fnote); if (f) { f.note = t.value; persist(p); } return; }
   if (t.dataset.w8) { const n = +t.dataset.w8; if (p.wisdom === true) p.w8 = { 18: true, 28: true, 38: true, 48: true }; p.wisdom = false; p.w8 = { ...(p.w8 || {}), [n]: t.checked }; if (!t.checked && S.sel === n) S.sel = null; persist(p); return go({}); }
   if (t.dataset.dfind || t.dataset.dneed) { const key = t.dataset.dfind ? 'find' : 'need', v = t.dataset.dfind || t.dataset.dneed, order = t.dataset.dfind ? FIND.map(f => f[0]) : TPROC; const set = new Set(S.draft[key]); if (t.checked && t.dataset.dfind) { const ex = FK(v)[4]; if (ex) FIND.filter(f => f[4] === ex).forEach(f => set.delete(f[0])); } t.checked ? set.add(v) : set.delete(v); S.draft[key] = order.filter(k => set.has(k)); return go({ dirty: true }); }
   if (t.id === 'tn') { S.draft.n = t.value; if (!S.dirty) { S.dirty = true; const h = document.querySelector('.tp-h'); if (h && !h.querySelector('.tag')) h.insertAdjacentHTML('beforeend', '<span class="tag a">не збережено</span>'); } return; }
   if (t.dataset.mo) { p.months[+t.dataset.mo] = +t.value; return persist(p); }
-  if (t.dataset.vi) { p.visits[+t.dataset.vi] = +t.value; return persist(p); }
+  if (t.dataset.vi) { p.vcnt[+t.dataset.vi] = +t.value; return persist(p); }
 });
 app.addEventListener('change', e => { if (e.target.dataset.ctlocal !== undefined) { const fs = [...e.target.files]; e.target.value = ''; const dir = fs[0]?.webkitRelativePath?.split('/')[0]; return openCTFiles(fs, dir || (fs.length === 1 ? fs[0].name : 'КТ')); } if (e.target.id === 'mephoto') return uploadMePhoto(e.target.files[0]); if (e.target.dataset.f === 'name') render(); if (e.target.dataset.f === 'sex') { const p = P(); if (p.sex !== 'Ж') { p.preg = false; persist(p); } render(); } if (e.target.dataset.up) uploadFiles(e.target.dataset.up, [...e.target.files]); });
 app.addEventListener('dragover', e => { const z = e.target.closest('[data-drop]'); if (z) { e.preventDefault(); z.classList.add('drag'); } });
